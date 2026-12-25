@@ -1821,6 +1821,7 @@ function resolveHorizontalCollision(previousX) {
 
 function resolveVerticalCollision(previousY, previousBottom) {
   const currentBottom = player.y + player.height;
+  const collisionTolerance = 0.5;
   player.groundedPlatformId = null;
   getPlatforms().forEach((platform) => {
     const overlapsHorizontally =
@@ -1829,7 +1830,7 @@ function resolveVerticalCollision(previousY, previousBottom) {
 
     if (
       player.velocityY >= 0 &&
-      previousBottom <= platform.y &&
+      previousBottom <= platform.y + collisionTolerance &&
       currentBottom >= platform.y
     ) {
       player.y = platform.y - player.height;
