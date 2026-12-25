@@ -23,6 +23,7 @@ const timingMeter = document.querySelector("#timing-meter");
 const timingMarker = document.querySelector("#timing-marker");
 const comboCount = document.querySelector("#combo-count");
 const sequenceFeedback = document.querySelector("#sequence-feedback");
+const shadowStatus = document.querySelector("#shadow-status");
 const tutorialGuide = document.querySelector("#tutorial-guide");
 const tutorialProgress = document.querySelector("#tutorial-progress");
 const tutorialCount = document.querySelector("#tutorial-count");
@@ -149,6 +150,10 @@ let voltageHazards = [];
 
 const particles = [];
 const maxParticles = 72;
+const shadowDelay = 3;
+const shadowHistory = [];
+let shadowSampleAccumulator = 0;
+let shadowStartTime = 0;
 
 const exitDoor = {
   openRequested: false,
@@ -286,6 +291,11 @@ function loadLevel(levelId) {
   activationSequence.timingWindow = config.timingWindow;
   activationSequence.index = 0;
   timingMeter.classList.toggle("is-high-pressure", levelId === "02");
+  shadowHistory.length = 0;
+  shadowSampleAccumulator = 0;
+  shadowStartTime = game.elapsed;
+  shadowStatus.hidden = levelId !== "02";
+  shadowStatus.textContent = "SHADOW ECHO 3.0s";
   syncMovingPlatforms();
 }
 
@@ -343,7 +353,10 @@ function drawBackground() {
     drawExitDoor();
   }
   drawForeground(width, height);
-  if (game.playing) drawEngineer();
+  if (game.playing) {
+    drawShadowEntity();
+    drawEngineer();
+  }
 }
 
 function drawAmbientGlow(width, height) {
@@ -724,6 +737,150 @@ function getHazardSchedule(hazard) {
     centerX: game.width * (from.x + (to.x - from.x) * progress),
     centerY: game.height * (from.y + (to.y - from.y) * progress),
   };
+}
+
+function recordShadowHistory(deltaTime) {
+  if (currentLevelId !== "02") return;
+  shadowSampleAccumulator += deltaTime;
+  if (shadowSampleAccumulator < 0.05) return;
+  shadowSampleAccumulator %= 0.05;
+  shadowHistory.push({
+    x: player.x,
+    y: player.y,
+    time: game.elapsed,
+  });
+  while (shadowHistory.length > 2 && shadowHistory[1].time < game.elapsed - shadowDelay - 1) {
+    shadowHistory.shift();
+  }
+}
+
+function sampleShadowHistory(targetTime) {
+  if (!shadowHistory.length || targetTime < shadowHistory[0].time) return null;
+
+  for (let index = 1; index < shadowHistory.length; index += 1) {
+    const next = shadowHistory[index];
+    if (next.time < targetTime) continue;
+    const previous = shadowHistory[index - 1];
+    const span = next.time - previous.time;
+    const amount = span > 0 ? (targetTime - previous.time) / span : 0;
+    return {
+      x: previous.x + (next.x - previous.x) * amount,
+      y: previous.y + (next.y - previous.y) * amount,
+      width: player.width,
+      height: player.height,
+    };
+  }
+
+  const last = shadowHistory[shadowHistory.length - 1];
+  return { x: last.x, y: last.y, width: player.width, height: player.height };
+}
+
+function getShadowPosition() {
+  if (currentLevelId !== "02" || game.elapsed - shadowStartTime < shadowDelay) return null;
+  return sampleShadowHistory(game.elapsed - shadowDelay);
+}
+
+function updateShadowStatus() {
+  if (currentLevelId !== "02") {
+    shadowStatus.hidden = true;
+    return;
+  }
+  shadowStatus.hidden = false;
+  const elapsed = shadowHistory.length
+    ? game.elapsed - shadowHistory[0].time
+    : 0;
+  shadowStatus.textContent = elapsed < shadowDelay
+    ? `SHADOW ECHO ${(shadowDelay - elapsed).toFixed(1)}s`
+    : "SHADOW ACTIVE // 3s TRACE";
+}
+
+function drawShadowEntity() {
+  const position = getShadowPosition();
+  if (!position) return;
+
+  const echoOne = sampleShadowHistory(game.elapsed - shadowDelay - 0.18);
+  const echoTwo = sampleShadowHistory(game.elapsed - shadowDelay - 0.36);
+  if (echoTwo) drawShadowSilhouette(echoTwo, 0.08);
+  if (echoOne) drawShadowSilhouette(echoOne, 0.15);
+  drawShadowSilhouette(position, 0.84);
+}
+
+function drawShadowSilhouette(position, opacity) {
+  const { x, y, width, height } = position;
+  const scale = game.scale;
+  const shimmer = Math.sin(game.elapsed * 8) * 2 * scale;
+  context.save();
+  context.translate(x, y);
+  context.globalAlpha = opacity;
+  context.shadowColor = "#9d68ff";
+  context.shadowBlur = 18 * scale;
+  context.fillStyle = "#090711";
+  context.strokeStyle = "rgba(190, 132, 255, 0.8)";
+  context.lineWidth = Math.max(1, scale);
+
+  context.beginPath();
+  context.moveTo(width * 0.3, height * 0.39);
+  context.quadraticCurveTo(width * 0.14, height * 0.46, width * 0.21, height * 0.76);
+  context.lineTo(width * 0.13, height * 0.98);
+  context.lineTo(width * 0.48, height * 0.91);
+  context.lineTo(width * 0.7, height * 0.99);
+  context.lineTo(width * 0.79, height * 0.72);
+  context.quadraticCurveTo(width * 0.88, height * 0.48, width * 0.67, height * 0.38);
+  context.quadraticCurveTo(width * 0.5, height * 0.28, width * 0.3, height * 0.39);
+  context.fill();
+  context.stroke();
+
+  context.beginPath();
+  context.ellipse(width * 0.49, height * 0.22, width * 0.25, height * 0.23, shimmer * 0.015, 0, Math.PI * 2);
+  context.fillStyle = "#0b0813";
+  context.fill();
+  context.strokeStyle = "rgba(201, 154, 255, 0.88)";
+  context.stroke();
+
+  context.shadowBlur = 8 * scale;
+  context.fillStyle = "#d5b4ff";
+  context.fillRect(width * 0.34, height * 0.2, width * 0.12, height * 0.035);
+  context.fillRect(width * 0.53, height * 0.2, width * 0.12, height * 0.035);
+  context.strokeStyle = "rgba(184, 130, 255, 0.75)";
+  context.beginPath();
+  context.moveTo(width * 0.2, height * 0.52);
+  context.lineTo(width * 0.02, height * (0.66 + Math.sin(game.elapsed * 7) * 0.035));
+  context.moveTo(width * 0.77, height * 0.52);
+  context.lineTo(width * 0.98, height * (0.64 + Math.cos(game.elapsed * 6) * 0.035));
+  context.stroke();
+  context.restore();
+}
+
+function checkShadowCollision() {
+  if (currentLevelId !== "02" || player.hitCooldown > 0) return;
+  const shadow = getShadowPosition();
+  if (!shadow) return;
+
+  const overlaps =
+    player.x + player.width * 0.82 > shadow.x + shadow.width * 0.18 &&
+    player.x + player.width * 0.18 < shadow.x + shadow.width * 0.82 &&
+    player.y + player.height * 0.86 > shadow.y + shadow.height * 0.14 &&
+    player.y + player.height * 0.14 < shadow.y + shadow.height * 0.88;
+  if (!overlaps) return;
+
+  spawnHazardSparks(player.x + player.width / 2, player.y + player.height / 2);
+  player.hitCooldown = 1.5;
+  player.x = game.width * 0.055;
+  player.y = game.height * getLevelConfig().floorY - player.height;
+  player.velocityX = 0;
+  player.velocityY = 0;
+  player.grounded = true;
+  player.groundedPlatformId = "floor";
+  activationSequence.combo = 0;
+  game.mistakes += 1;
+  game.damageFlash = 0.42;
+  game.shakeTime = 0.22;
+  shadowHistory.length = 0;
+  shadowSampleAccumulator = 0;
+  shadowStartTime = game.elapsed;
+  shadowHistory.push({ x: player.x, y: player.y, time: game.elapsed });
+  setSequenceFeedback("SHADOW CONTACT // RETURN TO SAFE BAY", "miss");
+  updateSequenceDisplay();
 }
 
 function getHazardZone(hazard, schedule) {
@@ -1240,6 +1397,9 @@ function update(deltaTime) {
   player.grounded = false;
   resolveVerticalCollision(previousY, previousBottom);
   checkVoltageHazardCollision();
+  recordShadowHistory(deltaTime);
+  checkShadowCollision();
+  updateShadowStatus();
   updateSolenoids(deltaTime);
   updateNearbySolenoid();
   updateTutorial();
@@ -1811,11 +1971,15 @@ function startGame() {
   player.grounded = true;
   player.groundedPlatformId = "floor";
   player.hitCooldown = 0;
+  if (currentLevelId === "02") {
+    shadowHistory.push({ x: player.x, y: player.y, time: game.elapsed });
+  }
   activeSector.textContent = `SECTOR ${levelSelect.value} / ${levelSelect.options[levelSelect.selectedIndex].text.split("/").pop().trim()}`;
   missionObjective.textContent = `PIN-LOCKS  0/${pinLocks.length} RELEASED`;
   launchMessage.textContent = "";
   titleScreen.classList.add("is-playing");
   gameHud.hidden = false;
+  updateShadowStatus();
   updateNearbySolenoid();
 }
 

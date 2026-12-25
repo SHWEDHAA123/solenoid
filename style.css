@@ -619,6 +619,13 @@ a:focus-visible {
   font-weight: 500;
 }
 
+.shadow-status {
+  color: #c3a0ff;
+  font-size: 6px;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 8px rgba(183, 142, 255, 0.42);
+}
+
 .sequence-panel__status strong.is-combo {
   color: var(--amber);
   text-shadow: 0 0 8px rgba(240, 173, 85, 0.42);
