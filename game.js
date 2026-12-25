@@ -16,6 +16,11 @@ const exitGameButton = document.querySelector("#exit-game");
 const interactionPrompt = document.querySelector("#interaction-prompt");
 const interactionText = document.querySelector("#interaction-text");
 const missionObjective = document.querySelector("#mission-objective");
+const solenoidProgress = document.querySelector("#solenoid-progress");
+const solenoidProgressLabel = document.querySelector("#solenoid-progress-label");
+const solenoidProgressFill = document.querySelector("#solenoid-progress-fill");
+const pinLockProgress = document.querySelector("#pin-lock-progress");
+const pinLockProgressFill = document.querySelector("#pin-lock-progress-fill");
 const sequencePanel = document.querySelector("#sequence-panel");
 const sequenceItems = Array.from(document.querySelectorAll("[data-sequence-id]"));
 const sequenceSeparators = Array.from(document.querySelectorAll("[data-sequence-separator]"));
@@ -24,6 +29,8 @@ const timingMarker = document.querySelector("#timing-marker");
 const comboCount = document.querySelector("#combo-count");
 const sequenceFeedback = document.querySelector("#sequence-feedback");
 const shadowStatus = document.querySelector("#shadow-status");
+const gameStatus = document.querySelector("#game-status");
+const gameStatusText = document.querySelector("#game-status-text");
 const tutorialGuide = document.querySelector("#tutorial-guide");
 const tutorialProgress = document.querySelector("#tutorial-progress");
 const tutorialCount = document.querySelector("#tutorial-count");
@@ -795,6 +802,8 @@ function updateShadowStatus() {
   }
   shadowStatus.hidden = false;
   const elapsed = game.elapsed - shadowStartTime;
+  const isActive = elapsed >= shadowDelay;
+  shadowStatus.dataset.state = isActive ? "danger" : "warning";
   shadowStatus.textContent = elapsed < shadowDelay
     ? `SHADOW ECHO ${(shadowDelay - elapsed).toFixed(1)}s`
     : "SHADOW ACTIVE // 3s TRACE";
@@ -980,6 +989,11 @@ function updateVoltageHazards(deltaTime) {
     hazard.state = currentState;
     if (currentState === "warning" && previousState !== "warning") {
       setSequenceFeedback(`${hazard.id} // ARC SURGE INCOMING`, "warning");
+      setGameStatus(`${hazard.id} WARNING`, "warning");
+    } else if (currentState === "active" && previousState !== "active") {
+      setGameStatus(`${hazard.id} SURGE ACTIVE`, "danger");
+    } else if (currentState === "safe" && previousState !== "safe") {
+      setGameStatus("OPERATION LIVE", "active");
     }
   });
 }
@@ -1020,6 +1034,7 @@ function damagePlayer(source, hazardId = "") {
   game.damageFlash = 0.42;
   game.shakeTime = 0.22;
   updateHealthDisplay();
+  setGameStatus("SUIT DAMAGE", "danger");
 
   const isShadow = source === "shadow";
   setSequenceFeedback(
@@ -1052,6 +1067,28 @@ function updateHealthDisplay() {
   Array.from(healthMeter.children).forEach((segment, index) => {
     segment.classList.toggle("is-depleted", index >= health);
   });
+}
+
+function updateHudProgress() {
+  const totalSolenoids = activationSequence.order.length;
+  const activatedSolenoids = Math.min(activationSequence.index, totalSolenoids);
+  const unlockedPins = pinLocks.filter((pinLock) => pinLock.unlocked).length;
+  const totalPins = pinLocks.length;
+
+  solenoidProgressLabel.textContent = `${activatedSolenoids} / ${totalSolenoids}`;
+  solenoidProgress.setAttribute("aria-valuemax", String(totalSolenoids));
+  solenoidProgress.setAttribute("aria-valuenow", String(activatedSolenoids));
+  solenoidProgressFill.style.width = `${totalSolenoids ? activatedSolenoids / totalSolenoids * 100 : 0}%`;
+
+  missionObjective.textContent = `${unlockedPins} / ${totalPins} RELEASED`;
+  pinLockProgress.setAttribute("aria-valuemax", String(totalPins));
+  pinLockProgress.setAttribute("aria-valuenow", String(unlockedPins));
+  pinLockProgressFill.style.width = `${totalPins ? unlockedPins / totalPins * 100 : 0}%`;
+}
+
+function setGameStatus(message, state) {
+  gameStatusText.textContent = message;
+  gameStatus.dataset.state = state;
 }
 
 function spawnHazardSparks(x, y) {
@@ -1655,6 +1692,7 @@ function updateSequenceDisplay() {
   });
   comboCount.textContent = `COMBO ×${activationSequence.combo}`;
   comboCount.classList.toggle("is-combo", activationSequence.combo > 1);
+  updateHudProgress();
 }
 
 function setTutorialStep(step) {
@@ -1742,11 +1780,7 @@ function updateSolenoids(deltaTime) {
     pinLock.glow += (targetGlow - pinLock.glow) * Math.min(1, deltaTime * 3);
   });
 
-  const unlockedCount = pinLocks.filter((pinLock) => pinLock.unlocked).length;
-  missionObjective.textContent =
-    unlockedCount === pinLocks.length
-      ? "ALL PIN-LOCKS RELEASED  /  REACH EXIT"
-      : `PIN-LOCKS  ${unlockedCount}/${pinLocks.length} RELEASED`;
+  updateHudProgress();
   if (exitDoor.openRequested) {
     exitDoor.openProgress = Math.min(1, exitDoor.openProgress + deltaTime * 0.8);
   }
@@ -1967,6 +2001,7 @@ function startGame() {
   game.playing = true;
   game.completed = false;
   health = maxHealth;
+  setGameStatus("OPERATION LIVE", "active");
   game.startedAt = performance.now();
   game.mistakes = 0;
   game.bestCombo = 0;
@@ -2012,7 +2047,6 @@ function startGame() {
     shadowHistory.push({ x: player.x, y: player.y, time: game.elapsed });
   }
   activeSector.textContent = `SECTOR ${levelSelect.value} / ${levelSelect.options[levelSelect.selectedIndex].text.split("/").pop().trim()}`;
-  missionObjective.textContent = `PIN-LOCKS  0/${pinLocks.length} RELEASED`;
   launchMessage.textContent = "";
   titleScreen.classList.add("is-playing");
   gameHud.hidden = false;

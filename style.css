@@ -407,50 +407,107 @@ a:focus-visible {
 .game-hud {
   position: absolute;
   z-index: 2;
-  top: clamp(92px, 13vh, 132px);
+  top: clamp(78px, 11vh, 98px);
   right: clamp(24px, 5vw, 76px);
   left: clamp(24px, 5vw, 76px);
   align-items: flex-start;
-  justify-content: space-between;
+  grid-template-columns: minmax(205px, 1.4fr) minmax(150px, 0.8fr) minmax(145px, 0.8fr) auto;
+  gap: 12px;
   animation: rail-appear 450ms ease both;
 }
 
 .game-hud:not([hidden]) {
-  display: flex;
+  display: grid;
 }
 
 .game-hud__mission {
   display: grid;
-  gap: 7px;
-  padding: 12px 15px;
+  gap: 6px;
+  padding: 9px 12px;
   border-left: 1px solid rgba(136, 240, 208, 0.63);
-  background: linear-gradient(90deg, rgba(7, 15, 18, 0.68), transparent);
+  background: linear-gradient(90deg, rgba(7, 15, 18, 0.76), rgba(7, 15, 18, 0.24));
 }
 
-.game-hud__label,
-.game-hud__objective {
+.game-hud__label {
   color: #8fa59d;
-  font-size: 8px;
+  font-size: 7px;
   letter-spacing: 0.12em;
 }
 
 .game-hud__mission strong {
   color: #e8f4ec;
   font-family: "Barlow Condensed", sans-serif;
-  font-size: 21px;
+  font-size: 19px;
   letter-spacing: 0.07em;
 }
 
-.game-hud__objective {
-  color: var(--mint);
-  font-size: 7px;
+.mission-progress {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 1px;
+}
+
+.mission-progress__item {
+  display: grid;
+  gap: 4px;
+}
+
+.mission-progress__item > span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: #98aaa2;
+  font-size: 6px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.mission-progress__item b {
+  color: #8fa59d;
+  font-weight: 400;
+}
+
+.mission-progress__item strong {
+  overflow: hidden;
+  color: #d7e8df;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 6px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+}
+
+.mission-progress__track {
+  height: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(144, 180, 163, 0.25);
+  background: rgba(99, 124, 112, 0.16);
+}
+
+.mission-progress__track i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #5fc4a5, #9effd8);
+  box-shadow: 0 0 8px rgba(136, 240, 208, 0.7);
+  transition: width 240ms ease;
+}
+
+.mission-progress__item:last-child .mission-progress__track i {
+  background: linear-gradient(90deg, #a777dc, #d6adff);
+  box-shadow: 0 0 8px rgba(183, 142, 255, 0.65);
 }
 
 .game-hud__health {
   display: grid;
-  min-width: 154px;
+  min-width: 0;
+  align-content: center;
   gap: 6px;
-  padding: 9px 12px;
+  margin-top: 4px;
+  padding: 9px 11px;
   border: 1px solid rgba(160, 205, 194, 0.2);
   background: rgba(8, 15, 18, 0.72);
   color: #a4b7ae;
@@ -472,7 +529,7 @@ a:focus-visible {
 
 .health-meter i {
   display: block;
-  width: 23px;
+  width: 19px;
   height: 7px;
   border: 1px solid rgba(136, 240, 208, 0.62);
   background: rgba(136, 240, 208, 0.64);
@@ -492,6 +549,92 @@ a:focus-visible {
   font-size: 8px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.game-hud__signals {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.game-status,
+.shadow-status {
+  display: flex;
+  min-height: 22px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  overflow: hidden;
+  border: 1px solid rgba(136, 240, 208, 0.21);
+  background: rgba(8, 15, 18, 0.68);
+  color: #b6c8bd;
+  font-size: 6px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.game-status i,
+.shadow-status i {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #88f0d0;
+  box-shadow: 0 0 8px rgba(136, 240, 208, 0.84);
+}
+
+.game-status b {
+  overflow: hidden;
+  font-size: inherit;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.game-status[data-state="warning"] {
+  border-color: rgba(240, 173, 85, 0.48);
+  color: #f0bf74;
+}
+
+.game-status[data-state="warning"] i {
+  background: #f0ad55;
+  box-shadow: 0 0 8px rgba(240, 173, 85, 0.85);
+}
+
+.game-status[data-state="danger"] {
+  border-color: rgba(237, 121, 107, 0.5);
+  color: #f18a7a;
+}
+
+.game-status[data-state="danger"] i {
+  background: #ed796b;
+  box-shadow: 0 0 8px rgba(237, 121, 107, 0.9);
+}
+
+.shadow-status {
+  border-color: rgba(183, 142, 255, 0.34);
+  color: #c3a0ff;
+  text-shadow: 0 0 8px rgba(183, 142, 255, 0.28);
+}
+
+.shadow-status[hidden] {
+  display: none;
+}
+
+.shadow-status i {
+  background: #bd8cff;
+  box-shadow: 0 0 8px rgba(183, 142, 255, 0.9);
+}
+
+.shadow-status[data-state="danger"] {
+  border-color: rgba(240, 138, 147, 0.55);
+  color: #f0a3ae;
+  animation: status-pulse 900ms ease-in-out infinite;
+}
+
+.shadow-status[data-state="danger"] i {
+  background: #f08a93;
+  box-shadow: 0 0 8px rgba(240, 138, 147, 0.9);
 }
 
 .game-hud__exit {
@@ -517,14 +660,14 @@ a:focus-visible {
 .sequence-panel {
   position: absolute;
   z-index: 3;
-  top: clamp(148px, 22vh, 204px);
+  top: clamp(178px, 23vh, 198px);
   left: 50%;
-  width: min(480px, calc(100vw - 40px));
-  padding: 12px 15px 9px;
+  width: min(420px, calc(100vw - 40px));
+  padding: 9px 12px 7px;
   border: 1px solid rgba(148, 193, 179, 0.26);
-  background: rgba(7, 15, 18, 0.82);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(8px);
+  background: rgba(7, 15, 18, 0.72);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(6px);
   transform: translateX(-50%);
 }
 
@@ -554,13 +697,13 @@ a:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
-  margin: 11px 0 9px;
+  gap: 4px;
+  margin: 8px 0 7px;
 }
 
 .sequence-order span {
   color: #9eada6;
-  font-size: 8px;
+  font-size: 7px;
   letter-spacing: 0.035em;
   transition: color 160ms ease, text-shadow 160ms ease;
 }
@@ -608,7 +751,7 @@ a:focus-visible {
 
 .timing-meter {
   position: relative;
-  height: 8px;
+  height: 6px;
   overflow: hidden;
   border: 1px solid rgba(158, 191, 176, 0.35);
   background: rgba(110, 132, 122, 0.16);
@@ -656,7 +799,7 @@ a:focus-visible {
 }
 
 .sequence-panel__status {
-  margin-top: 8px;
+  margin-top: 6px;
   color: #83948b;
   font-size: 6px;
 }
@@ -665,13 +808,6 @@ a:focus-visible {
   color: #b6c8bd;
   font-size: 7px;
   font-weight: 500;
-}
-
-.shadow-status {
-  color: #c3a0ff;
-  font-size: 6px;
-  letter-spacing: 0.06em;
-  text-shadow: 0 0 8px rgba(183, 142, 255, 0.42);
 }
 
 .sequence-panel__status strong.is-combo {
@@ -1316,6 +1452,20 @@ a:focus-visible {
     width: 110px;
   }
 
+  .game-hud {
+    grid-template-columns: minmax(170px, 1.3fr) minmax(125px, 0.8fr) minmax(125px, 0.8fr) auto;
+    gap: 8px;
+  }
+
+  .game-hud__exit {
+    padding: 9px 10px;
+    font-size: 7px;
+  }
+
+  .health-meter i {
+    width: 15px;
+  }
+
   .hero {
     left: 7vw;
     width: min(440px, 55vw);
@@ -1377,10 +1527,9 @@ a:focus-visible {
   }
 
   .game-hud {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-    top: 100px;
+    gap: 6px 8px;
+    top: 78px;
     right: 20px;
     left: 20px;
   }
@@ -1396,9 +1545,18 @@ a:focus-visible {
     font-size: 17px;
   }
 
+  .mission-progress {
+    gap: 7px;
+  }
+
+  .mission-progress__item > span,
+  .mission-progress__item strong {
+    font-size: 5px;
+  }
+
   .game-hud__exit {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
     align-self: start;
     padding: 9px;
     font-size: 7px;
@@ -1408,13 +1566,24 @@ a:focus-visible {
     grid-column: 1;
     grid-row: 2;
     min-width: 0;
+    margin-top: 0;
     padding: 7px 10px;
   }
 
+  .game-hud__signals {
+    grid-column: 1;
+    grid-row: 3;
+    margin-top: 0;
+  }
+
+  .health-meter i {
+    width: 17px;
+  }
+
   .sequence-panel {
-    top: 190px;
+    top: 278px;
     width: calc(100vw - 36px);
-    padding: 10px 11px 8px;
+    padding: 8px 9px 7px;
   }
 
   .sequence-order {

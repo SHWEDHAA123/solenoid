@@ -83,7 +83,20 @@
         <div class="game-hud__mission">
           <span class="game-hud__label">ACTIVE OPERATION</span>
           <strong id="active-sector">SECTOR 01 / COLD START</strong>
-          <span class="game-hud__objective" id="mission-objective">PIN-LOCKS &nbsp; 0/4 RELEASED</span>
+          <div class="mission-progress">
+            <div class="mission-progress__item">
+              <span><b>SOLENOIDS</b><strong id="solenoid-progress-label">0 / 4</strong></span>
+              <div id="solenoid-progress" class="mission-progress__track" role="progressbar" aria-label="Solenoid activation progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+                <i id="solenoid-progress-fill"></i>
+              </div>
+            </div>
+            <div class="mission-progress__item">
+              <span><b>PIN-LOCKS</b><strong id="mission-objective">0 / 4 RELEASED</strong></span>
+              <div id="pin-lock-progress" class="mission-progress__track" role="progressbar" aria-label="Pin-lock release progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+                <i id="pin-lock-progress-fill"></i>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="game-hud__health" aria-label="Suit integrity">
           <span>SUIT INTEGRITY</span>
@@ -93,6 +106,10 @@
             </div>
             <strong id="health-value" aria-live="polite">03 / 03</strong>
           </div>
+        </div>
+        <div class="game-hud__signals" aria-label="Game status and alerts">
+          <span class="game-status" id="game-status" data-state="active"><i aria-hidden="true"></i><b id="game-status-text">OPERATION LIVE</b></span>
+          <span class="shadow-status" id="shadow-status" hidden><i aria-hidden="true"></i>SHADOW ECHO 3.0s</span>
         </div>
         <button class="game-hud__exit" id="exit-game" type="button">ABORT MISSION <span>↗</span></button>
       </section>
@@ -120,7 +137,6 @@
         </div>
         <div class="sequence-panel__status">
           <span>PRESS E IN THE GREEN WINDOW</span>
-          <span class="shadow-status" id="shadow-status" hidden>SHADOW ECHO 3.0s</span>
           <strong id="combo-count">COMBO ×0</strong>
         </div>
         <p class="sequence-feedback" id="sequence-feedback" role="status" aria-live="polite"></p>
