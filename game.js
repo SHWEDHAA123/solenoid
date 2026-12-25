@@ -53,6 +53,9 @@ const pinLocks = [
   { id: "PIN-04", solenoidId: "MAG-04", x: 0.85, y: 0.4, unlocked: false, glow: 0 },
 ];
 
+const particles = [];
+const maxParticles = 72;
+
 const exitDoor = {
   openRequested: false,
   openProgress: 0,
@@ -111,6 +114,8 @@ const game = {
   elapsed: 0,
   lastFrame: 0,
   playing: false,
+  screenFlash: 0,
+  shakeTime: 0,
 };
 
 function resizeCanvas() {
@@ -293,9 +298,14 @@ function drawConduits(width, height, elapsed) {
     context.strokeStyle = pathIndex === 0 ? "rgba(92, 238, 216, 0.9)" : "rgba(101, 177, 255, 0.88)";
     context.lineWidth = 3;
     context.stroke();
+    context.strokeStyle = "rgba(214, 255, 247, 0.74)";
+    context.lineWidth = 1;
+    context.stroke();
 
-    const pulsePosition = (elapsed * 0.16 + pathIndex * 0.43) % 1;
-    drawConduitPulse(points, pulsePosition, pathIndex);
+    for (let pulse = 0; pulse < 3; pulse += 1) {
+      const pulsePosition = (elapsed * 0.16 + pathIndex * 0.43 + pulse / 3) % 1;
+      drawConduitPulse(points, pulsePosition, pathIndex);
+    }
     context.restore();
   });
 }
@@ -358,7 +368,26 @@ function drawSolenoidConduits(width, height) {
     context.shadowBlur = 12;
     context.lineWidth = 2;
     context.stroke();
+    drawConduitPulse(points, (game.elapsed * 0.12 + index * 0.23) % 1, index);
   });
+  context.restore();
+}
+
+function drawElectricalArc(x, y, length, phase) {
+  const flicker = 0.65 + (Math.sin(phase * 31) + 1) * 0.16;
+  context.save();
+  context.globalAlpha = flicker;
+  context.strokeStyle = "#b7f7ff";
+  context.shadowColor = "#6be9ff";
+  context.shadowBlur = 9;
+  context.lineWidth = 1.4;
+  context.beginPath();
+  context.moveTo(x, y);
+  context.lineTo(x + length * 0.24, y - 3 * Math.sin(phase * 19));
+  context.lineTo(x + length * 0.49, y + 3 * Math.cos(phase * 23));
+  context.lineTo(x + length * 0.73, y - 2 * Math.sin(phase * 17));
+  context.lineTo(x + length, y + 2 * Math.cos(phase * 29));
+  context.stroke();
   context.restore();
 }
 
@@ -600,6 +629,9 @@ function drawSolenoids() {
       context.moveTo(centerX, y + height + 1);
       context.lineTo(centerX, y + height + 7 * scale);
       context.stroke();
+      const arcX = x + width * 0.88 + solenoid.extension * width * 0.18;
+      const arcY = centerY;
+      drawElectricalArc(arcX, arcY, 10 * scale, game.elapsed + solenoid.ledge);
     }
     context.restore();
   });
@@ -748,6 +780,8 @@ function update(deltaTime) {
   game.elapsed += deltaTime;
   if (!game.playing) return;
 
+  game.screenFlash = Math.max(0, game.screenFlash - deltaTime);
+  game.shakeTime = Math.max(0, game.shakeTime - deltaTime);
   updateRhythm(deltaTime);
   const movingLeft = pressedKeys.has("ArrowLeft") || pressedKeys.has("a");
   const movingRight = pressedKeys.has("ArrowRight") || pressedKeys.has("d");
@@ -771,10 +805,82 @@ function update(deltaTime) {
   updateSolenoids(deltaTime);
   updateNearbySolenoid();
   updateTutorial();
+  updateParticles(deltaTime);
 }
 
 function render() {
+  context.save();
+  if (game.shakeTime > 0) {
+    const shake = (game.shakeTime / 0.18) * 2.2;
+    context.translate(Math.sin(game.elapsed * 86) * shake, Math.cos(game.elapsed * 69) * shake * 0.4);
+  }
   drawBackground();
+  drawParticles();
+  if (game.screenFlash > 0) {
+    context.fillStyle = `rgba(119, 239, 209, ${(game.screenFlash / 0.2) * 0.045})`;
+    context.fillRect(0, 0, game.width, game.height);
+  }
+  context.restore();
+}
+
+function spawnSolenoidSparks(solenoid) {
+  const unit = getSolenoidGeometry(solenoid);
+  const count = 14 + Math.min(activationSequence.combo, 5) * 2;
+  const colors = ["#9effe1", "#9aeaff", "#ffd080"];
+  for (let index = 0; index < count && particles.length < maxParticles; index += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 42 + Math.random() * 110;
+    const lifetime = 0.26 + Math.random() * 0.42;
+    particles.push({
+      x: unit.centerX + (Math.random() - 0.5) * unit.width * 0.45,
+      y: unit.centerY + (Math.random() - 0.5) * unit.height * 0.35,
+      velocityX: Math.cos(angle) * speed,
+      velocityY: Math.sin(angle) * speed,
+      life: lifetime,
+      lifetime,
+      length: 2 + Math.random() * 4,
+      color: colors[index % colors.length],
+    });
+  }
+  game.screenFlash = 0.2;
+  game.shakeTime = 0.18;
+}
+
+function updateParticles(deltaTime) {
+  for (let index = particles.length - 1; index >= 0; index -= 1) {
+    const particle = particles[index];
+    particle.life -= deltaTime;
+    if (particle.life <= 0) {
+      particles.splice(index, 1);
+      continue;
+    }
+    particle.x += particle.velocityX * deltaTime;
+    particle.y += particle.velocityY * deltaTime;
+    particle.velocityY += 45 * deltaTime;
+    particle.velocityX *= 0.985;
+    particle.velocityY *= 0.985;
+  }
+}
+
+function drawParticles() {
+  context.save();
+  context.lineCap = "round";
+  particles.forEach((particle) => {
+    const opacity = particle.life / particle.lifetime;
+    context.globalAlpha = opacity;
+    context.strokeStyle = particle.color;
+    context.shadowColor = particle.color;
+    context.shadowBlur = 6;
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.moveTo(particle.x, particle.y);
+    context.lineTo(
+      particle.x - particle.velocityX * 0.016 * particle.length,
+      particle.y - particle.velocityY * 0.016 * particle.length,
+    );
+    context.stroke();
+  });
+  context.restore();
 }
 
 function getPlatforms() {
@@ -1074,6 +1180,7 @@ function interactWithSolenoid() {
     nearbySolenoid.active = true;
     activationSequence.index += 1;
     activationSequence.combo += 1;
+    spawnSolenoidSparks(nearbySolenoid);
     if (nearbySolenoid.id === "MAG-01" && tutorialStep === 3) setTutorialStep(4);
     setSequenceFeedback(
       activationSequence.index === activationSequence.order.length
@@ -1172,6 +1279,9 @@ function startGame() {
   });
   exitDoor.openRequested = false;
   exitDoor.openProgress = 0;
+  particles.length = 0;
+  game.screenFlash = 0;
+  game.shakeTime = 0;
   activationSequence.index = 0;
   activationSequence.elapsed = 0;
   activationSequence.combo = 0;
