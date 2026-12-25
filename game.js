@@ -39,6 +39,14 @@ const performanceRank = document.querySelector("#performance-rank");
 const continueLevelButton = document.querySelector("#continue-level-button");
 const continueLevelLabel = document.querySelector("#continue-level-label");
 const restartButton = document.querySelector("#restart-button");
+const healthMeter = document.querySelector("#health-meter");
+const healthValue = document.querySelector("#health-value");
+const gameOverScreen = document.querySelector("#game-over-screen");
+const gameOverMessage = document.querySelector("#game-over-message");
+const gameOverHealth = document.querySelector("#game-over-health");
+const gameOverRestartButton = document.querySelector("#game-over-restart");
+const maxHealth = 3;
+let health = maxHealth;
 const levelOneStorageKey = "g1343.conduit-solenoid.level01-complete";
 let levelOneComplete = sessionStorage.getItem(levelOneStorageKey) === "true";
 if (levelOneComplete) {
@@ -862,23 +870,11 @@ function checkShadowCollision() {
   if (!overlaps) return;
 
   spawnHazardSparks(player.x + player.width / 2, player.y + player.height / 2);
-  player.hitCooldown = 1.5;
-  player.x = game.width * 0.055;
-  player.y = game.height * getLevelConfig().floorY - player.height;
-  player.velocityX = 0;
-  player.velocityY = 0;
-  player.grounded = true;
-  player.groundedPlatformId = "floor";
-  activationSequence.combo = 0;
-  game.mistakes += 1;
-  game.damageFlash = 0.42;
-  game.shakeTime = 0.22;
+  damagePlayer("shadow");
   shadowHistory.length = 0;
   shadowSampleAccumulator = 0;
   shadowStartTime = game.elapsed;
   shadowHistory.push({ x: player.x, y: player.y, time: game.elapsed });
-  setSequenceFeedback("SHADOW CONTACT // RETURN TO SAFE BAY", "miss");
-  updateSequenceDisplay();
 }
 
 function getHazardZone(hazard, schedule) {
@@ -1005,6 +1001,13 @@ function checkVoltageHazardCollision() {
   if (!hitHazard) return;
 
   spawnHazardSparks(player.x + player.width / 2, player.y + player.height / 2);
+  damagePlayer("voltage", hitHazard.id);
+}
+
+function damagePlayer(source, hazardId = "") {
+  if (!game.playing || player.hitCooldown > 0) return;
+
+  health = Math.max(0, health - 1);
   player.hitCooldown = 1.5;
   player.x = game.width * 0.055;
   player.y = game.height * getLevelConfig().floorY - player.height;
@@ -1016,8 +1019,39 @@ function checkVoltageHazardCollision() {
   game.mistakes += 1;
   game.damageFlash = 0.42;
   game.shakeTime = 0.22;
-  setSequenceFeedback(`${hitHazard.id} // ARC CONTACT — RETURN TO SAFE BAY`, "miss");
+  updateHealthDisplay();
+
+  const isShadow = source === "shadow";
+  setSequenceFeedback(
+    isShadow
+      ? "SHADOW CONTACT // SUIT INTEGRITY -1"
+      : `${hazardId} // ARC CONTACT — SUIT INTEGRITY -1`,
+    "miss",
+  );
   updateSequenceDisplay();
+
+  if (health === 0) {
+    game.playing = false;
+    pressedKeys.clear();
+    gameOverMessage.textContent = isShadow
+      ? "The trailing shadow drained your suit integrity. This sector is lost."
+      : "An electrical surge depleted your suit integrity. This sector is lost.";
+    gameOverHealth.textContent = `${String(health).padStart(2, "0")} / ${String(maxHealth).padStart(2, "0")}`;
+    gameHud.hidden = true;
+    sequencePanel.hidden = true;
+    tutorialGuide.hidden = true;
+    interactionPrompt.hidden = true;
+    gameOverScreen.hidden = false;
+    gameOverRestartButton.focus();
+  }
+}
+
+function updateHealthDisplay() {
+  healthValue.textContent = `${String(health).padStart(2, "0")} / ${String(maxHealth).padStart(2, "0")}`;
+  healthMeter.setAttribute("aria-label", `${health} of ${maxHealth} health remaining`);
+  Array.from(healthMeter.children).forEach((segment, index) => {
+    segment.classList.toggle("is-depleted", index >= health);
+  });
 }
 
 function spawnHazardSparks(x, y) {
@@ -1395,8 +1429,10 @@ function update(deltaTime) {
   player.grounded = false;
   resolveVerticalCollision(previousY, previousBottom);
   checkVoltageHazardCollision();
+  if (!game.playing) return;
   recordShadowHistory(deltaTime);
   checkShadowCollision();
+  if (!game.playing) return;
   updateShadowStatus();
   updateSolenoids(deltaTime);
   updateNearbySolenoid();
@@ -1930,11 +1966,13 @@ function startGame() {
   loadLevel(levelSelect.value);
   game.playing = true;
   game.completed = false;
+  health = maxHealth;
   game.startedAt = performance.now();
   game.mistakes = 0;
   game.bestCombo = 0;
   game.completedLevel = levelSelect.value;
   completionScreen.hidden = true;
+  gameOverScreen.hidden = true;
   pressedKeys.clear();
   solenoids.forEach((solenoid) => {
     solenoid.alignment = 0;
@@ -1962,6 +2000,7 @@ function startGame() {
   tutorialGuide.hidden = currentLevelId !== "01";
   setTutorialStep(levelSelect.value === "01" ? 0 : tutorialSteps.length);
   updateSequenceDisplay();
+  updateHealthDisplay();
   player.x = game.width * 0.075;
   player.y = game.height * getLevelConfig().floorY - player.height;
   player.velocityX = 0;
@@ -1992,6 +2031,7 @@ function exitGame() {
   gameHud.hidden = true;
   tutorialGuide.hidden = true;
   completionScreen.hidden = true;
+  gameOverScreen.hidden = true;
   titleScreen.classList.remove("is-playing");
   playButton.focus();
 }
@@ -2006,11 +2046,16 @@ function continueToLevelTwo() {
 }
 
 function restartLevel() {
-  levelSelect.value = game.completedLevel;
+  levelSelect.value = currentLevelId;
   startGame();
 }
 
 function handleKeyDown(event) {
+  if (event.code === "KeyR" && !event.repeat && (game.playing || !gameOverScreen.hidden)) {
+    event.preventDefault();
+    restartLevel();
+    return;
+  }
   if (game.playing && ["ArrowLeft", "ArrowRight", "Space", "KeyE"].includes(event.code)) {
     event.preventDefault();
   }
@@ -2076,6 +2121,7 @@ playButton.addEventListener("click", startGame);
 exitGameButton.addEventListener("click", exitGame);
 continueLevelButton.addEventListener("click", continueToLevelTwo);
 restartButton.addEventListener("click", restartLevel);
+gameOverRestartButton.addEventListener("click", restartLevel);
 window.addEventListener("resize", resizeCanvas);
 loadLevel("01");
 resizeCanvas();

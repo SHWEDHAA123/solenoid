@@ -85,6 +85,15 @@
           <strong id="active-sector">SECTOR 01 / COLD START</strong>
           <span class="game-hud__objective" id="mission-objective">PIN-LOCKS &nbsp; 0/4 RELEASED</span>
         </div>
+        <div class="game-hud__health" aria-label="Suit integrity">
+          <span>SUIT INTEGRITY</span>
+          <div class="health-readout">
+            <div class="health-meter" id="health-meter" role="img" aria-label="3 of 3 health remaining">
+              <i></i><i></i><i></i>
+            </div>
+            <strong id="health-value" aria-live="polite">03 / 03</strong>
+          </div>
+        </div>
         <button class="game-hud__exit" id="exit-game" type="button">ABORT MISSION <span>↗</span></button>
       </section>
       <section class="sequence-panel" id="sequence-panel" aria-label="Solenoid activation sequence" hidden>
@@ -193,6 +202,24 @@
             </button>
             <button class="restart-button" id="restart-button" type="button">RESTART LEVEL <span>↻</span></button>
           </div>
+        </div>
+      </section>
+
+      <section class="game-over-screen" id="game-over-screen" role="dialog" aria-modal="true" aria-labelledby="game-over-title" hidden>
+        <div class="game-over-panel">
+          <p class="eyebrow">G1343 // OPERATOR STATUS // CRITICAL</p>
+          <span class="game-over-panel__stamp">SIGNAL LOST</span>
+          <h2 id="game-over-title">GAME<br /><span>OVER</span></h2>
+          <p class="game-over-panel__message" id="game-over-message">Suit integrity depleted. The sector is lost.</p>
+          <div class="game-over-integrity">
+            <span>SUIT INTEGRITY</span>
+            <strong id="game-over-health">00 / 03</strong>
+          </div>
+          <button class="play-button game-over-restart" id="game-over-restart" type="button">
+            <span>RESTART SECTOR</span>
+            <span class="play-button__arrow" aria-hidden="true">↻</span>
+          </button>
+          <p class="game-over-hint">PRESS <kbd>R</kbd> TO REDEPLOY</p>
         </div>
       </section>
     </main>
