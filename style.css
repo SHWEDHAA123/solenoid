@@ -404,6 +404,77 @@ a:focus-visible {
   animation: rail-appear 1s 250ms ease both;
 }
 
+.game-hud {
+  position: absolute;
+  z-index: 2;
+  top: clamp(92px, 13vh, 132px);
+  right: clamp(24px, 5vw, 76px);
+  left: clamp(24px, 5vw, 76px);
+  align-items: flex-start;
+  justify-content: space-between;
+  animation: rail-appear 450ms ease both;
+}
+
+.game-hud:not([hidden]) {
+  display: flex;
+}
+
+.game-hud__mission {
+  display: grid;
+  gap: 7px;
+  padding: 12px 15px;
+  border-left: 1px solid rgba(136, 240, 208, 0.63);
+  background: linear-gradient(90deg, rgba(7, 15, 18, 0.68), transparent);
+}
+
+.game-hud__label,
+.game-hud__objective {
+  color: #8fa59d;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+
+.game-hud__mission strong {
+  color: #e8f4ec;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 21px;
+  letter-spacing: 0.07em;
+}
+
+.game-hud__objective {
+  color: var(--mint);
+  font-size: 7px;
+}
+
+.game-hud__exit {
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  background: rgba(8, 15, 18, 0.72);
+  color: #a9bbb3;
+  cursor: pointer;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.game-hud__exit:hover {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.game-hud__exit span {
+  margin-left: 10px;
+}
+
+.title-screen.is-playing .hero,
+.title-screen.is-playing .right-rail {
+  display: none;
+}
+
+.title-screen.is-playing .bottombar__edition {
+  color: #647a73;
+}
+
 .rail-readout {
   display: grid;
   gap: 7px;
@@ -713,6 +784,26 @@ a:focus-visible {
 
   .right-rail {
     display: none;
+  }
+
+  .game-hud {
+    top: 100px;
+    right: 20px;
+    left: 20px;
+  }
+
+  .game-hud__mission {
+    gap: 5px;
+    padding: 9px 10px;
+  }
+
+  .game-hud__mission strong {
+    font-size: 17px;
+  }
+
+  .game-hud__exit {
+    padding: 9px;
+    font-size: 7px;
   }
 
   .bottombar__edition {

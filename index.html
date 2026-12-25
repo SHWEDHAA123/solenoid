@@ -79,6 +79,15 @@
         <p class="launch-message" id="launch-message" role="status" aria-live="polite"></p>
       </section>
 
+      <section class="game-hud" id="game-hud" aria-label="Mission status" hidden>
+        <div class="game-hud__mission">
+          <span class="game-hud__label">ACTIVE OPERATION</span>
+          <strong id="active-sector">SECTOR 01 / COLD START</strong>
+          <span class="game-hud__objective">OBJECTIVE &nbsp; RESTORE THE GRID</span>
+        </div>
+        <button class="game-hud__exit" id="exit-game" type="button">ABORT MISSION <span>↗</span></button>
+      </section>
+
       <aside class="right-rail" aria-label="Facility telemetry">
         <div class="rail-readout">
           <span class="rail-readout__label">VOLTAGE</span>
