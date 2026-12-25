@@ -87,6 +87,10 @@
         </div>
         <button class="game-hud__exit" id="exit-game" type="button">ABORT MISSION <span>↗</span></button>
       </section>
+      <div class="interaction-prompt" id="interaction-prompt" role="status" aria-live="polite" hidden>
+        <kbd>E</kbd>
+        <span id="interaction-text">ALIGN SOLENOID</span>
+      </div>
 
       <aside class="right-rail" aria-label="Facility telemetry">
         <div class="rail-readout">
@@ -109,6 +113,8 @@
           <span>MOVE</span>
           <span class="hint-divider"></span>
           <span class="keycap keycap--wide">SPACE</span><span>JUMP</span>
+          <span class="hint-divider"></span>
+          <span class="keycap">E</span><span>INTERACT</span>
         </div>
         <span class="bottombar__edition">A G1343 FIELD RELEASE <b>◆</b> V. 1.0.4</span>
       </footer>
@@ -122,7 +128,7 @@
           <div class="manual__controls">
             <div><span class="keycap">A</span><span class="keycap">D</span><strong>Move through the facility</strong></div>
             <div><span class="keycap keycap--wide">SPACE</span><strong>Jump across live gaps</strong></div>
-            <div><span class="keycap">E</span><strong>Interact with terminals</strong></div>
+            <div><span class="keycap">E</span><strong>Align and activate solenoids</strong></div>
           </div>
           <p class="manual__warning"><span>!</span> Avoid exposed plasma conduits and energized machinery.</p>
           <button class="manual__ack" id="manual-ack" type="button">ACKNOWLEDGED <span>→</span></button>

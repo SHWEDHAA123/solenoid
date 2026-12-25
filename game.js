@@ -13,6 +13,8 @@ const titleScreen = document.querySelector(".title-screen");
 const gameHud = document.querySelector("#game-hud");
 const activeSector = document.querySelector("#active-sector");
 const exitGameButton = document.querySelector("#exit-game");
+const interactionPrompt = document.querySelector("#interaction-prompt");
+const interactionText = document.querySelector("#interaction-text");
 
 const pressedKeys = new Set();
 const player = {
@@ -24,6 +26,15 @@ const player = {
   velocityY: 0,
   grounded: false,
 };
+
+const solenoids = [
+  { id: "MAG-01", ledge: 0, alignment: 0, requiredAlignment: 1, active: false, extension: 0 },
+  { id: "MAG-02", ledge: 1, alignment: 0, requiredAlignment: 2, active: false, extension: 0 },
+  { id: "MAG-03", ledge: 2, alignment: 0, requiredAlignment: 3, active: false, extension: 0 },
+  { id: "MAG-04", ledge: 3, alignment: 0, requiredAlignment: 1, active: false, extension: 0 },
+];
+
+let nearbySolenoid = null;
 
 const game = {
   width: 0,
@@ -64,9 +75,11 @@ function drawBackground() {
   drawAmbientGlow(width, height);
   drawBackWall(width, height);
   drawConduits(width, height, elapsed);
+  drawSolenoidConduits(width, height);
   drawPlatforms(width, height);
   drawFloor(width, height);
   drawTutorialMarkers(width, height);
+  drawSolenoids();
   drawForeground(width, height);
   if (game.playing) drawEngineer();
 }
@@ -241,6 +254,154 @@ function drawConduitPulse(points, progress, index) {
   }
 }
 
+function drawSolenoidConduits(width, height) {
+  const busY = height * 0.46;
+  const busX = width * 0.54;
+  const pointsBySolenoid = solenoids.map((solenoid) => {
+    const unit = getSolenoidGeometry(solenoid);
+    return [
+      [unit.centerX, unit.y],
+      [unit.centerX, busY],
+      [busX, busY],
+    ];
+  });
+
+  context.save();
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  pointsBySolenoid.forEach((points, index) => {
+    context.beginPath();
+    points.forEach(([x, y], pointIndex) => {
+      if (pointIndex === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    });
+    context.strokeStyle = "#091115";
+    context.lineWidth = 12;
+    context.stroke();
+    context.strokeStyle = "#38595a";
+    context.lineWidth = 7;
+    context.stroke();
+    context.strokeStyle = index % 2 === 0 ? "rgba(90, 225, 207, 0.78)" : "rgba(105, 183, 247, 0.76)";
+    context.shadowColor = index % 2 === 0 ? "#52e3d3" : "#6cbbff";
+    context.shadowBlur = 12;
+    context.lineWidth = 2;
+    context.stroke();
+  });
+  context.restore();
+}
+
+function getSolenoidGeometry(solenoid) {
+  const ledge = getLedges()[solenoid.ledge];
+  const width = 48 * game.scale;
+  const height = 38 * game.scale;
+  const centerX = ledge.x + ledge.width * 0.68;
+  const centerY = ledge.y - 21 * game.scale;
+  return {
+    x: centerX - width / 2,
+    y: centerY - height / 2,
+    width,
+    height,
+    centerX,
+    centerY,
+  };
+}
+
+function drawSolenoids() {
+  solenoids.forEach((solenoid) => {
+    const unit = getSolenoidGeometry(solenoid);
+    const { x, y, width, height, centerX, centerY } = unit;
+    const scale = game.scale;
+    const isAligned = solenoid.alignment === solenoid.requiredAlignment;
+    const accent = solenoid.active ? "#77eaff" : isAligned ? "#8af0c9" : "#f0ad55";
+    const housing = context.createLinearGradient(x, y, x + width, y + height);
+    housing.addColorStop(0, "#607172");
+    housing.addColorStop(0.28, "#26363a");
+    housing.addColorStop(0.72, "#131e22");
+    housing.addColorStop(1, "#526264");
+
+    context.save();
+    context.fillStyle = housing;
+    context.strokeStyle = accent;
+    context.lineWidth = Math.max(1, scale);
+    context.shadowColor = accent;
+    context.shadowBlur = solenoid.active || isAligned ? 14 : 4;
+    context.beginPath();
+    context.roundRect(x, y, width, height, 4 * scale);
+    context.fill();
+    context.stroke();
+    context.shadowBlur = 0;
+
+    context.fillStyle = "#0a1216";
+    context.fillRect(x + width * 0.12, y + height * 0.27, width * 0.76, height * 0.46);
+    context.strokeStyle = "rgba(174, 202, 190, 0.45)";
+    context.strokeRect(x + width * 0.12, y + height * 0.27, width * 0.76, height * 0.46);
+
+    const socketX = x + width * 0.45;
+    const socketY = centerY;
+    const radius = 8 * scale;
+    context.beginPath();
+    context.arc(socketX, socketY, radius, 0, Math.PI * 2);
+    context.fillStyle = "#10191c";
+    context.fill();
+    context.strokeStyle = accent;
+    context.lineWidth = 1.5 * scale;
+    context.stroke();
+
+    const angle = solenoid.alignment * Math.PI / 2;
+    context.beginPath();
+    context.moveTo(socketX, socketY);
+    context.lineTo(socketX + Math.cos(angle) * radius * 0.76, socketY + Math.sin(angle) * radius * 0.76);
+    context.strokeStyle = accent;
+    context.lineWidth = 2.5 * scale;
+    context.stroke();
+
+    const targetAngle = solenoid.requiredAlignment * Math.PI / 2;
+    context.beginPath();
+    context.arc(
+      socketX,
+      socketY,
+      radius + 3 * scale,
+      targetAngle - 0.17,
+      targetAngle + 0.17,
+    );
+    context.strokeStyle = "#f4d18b";
+    context.lineWidth = 1.5 * scale;
+    context.stroke();
+
+    const movement = solenoid.extension * width * 0.3;
+    context.fillStyle = "#99a9a4";
+    context.fillRect(x + width * 0.49, y + height * 0.44, width * 0.29, height * 0.12);
+    context.fillStyle = solenoid.active ? "#b4f7ff" : "#82928e";
+    context.shadowColor = solenoid.active ? "#79e9ff" : "transparent";
+    context.shadowBlur = solenoid.active ? 13 : 0;
+    context.fillRect(
+      x + width * 0.56 + movement,
+      y + height * 0.47,
+      width * 0.31,
+      height * 0.06,
+    );
+    context.shadowBlur = 0;
+
+    context.fillStyle = solenoid.active ? "#9df4ff" : isAligned ? "#8af0c9" : "#e5a84f";
+    context.beginPath();
+    context.arc(x + width * 0.12, y + height * 0.17, 2.2 * scale, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#d9e2d9";
+    context.font = `${Math.max(6, 7 * scale)}px 'IBM Plex Mono', monospace`;
+    context.fillText(solenoid.id, x - 1, y - 5);
+
+    if (solenoid.active) {
+      context.strokeStyle = "rgba(130, 238, 255, 0.78)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(centerX, y + height + 1);
+      context.lineTo(centerX, y + height + 7 * scale);
+      context.stroke();
+    }
+    context.restore();
+  });
+}
+
 function drawPlatforms(width, height) {
   const platforms = getLedges();
   platforms.forEach((platform, index) => {
@@ -403,6 +564,8 @@ function update(deltaTime) {
   player.y += player.velocityY * deltaTime;
   player.grounded = false;
   resolveVerticalCollision(previousY, previousBottom);
+  updateSolenoids(deltaTime);
+  updateNearbySolenoid();
 }
 
 function render() {
@@ -473,6 +636,66 @@ function resolveVerticalCollision(previousY, previousBottom) {
       player.velocityY = 0;
     }
   });
+}
+
+function updateSolenoids(deltaTime) {
+  solenoids.forEach((solenoid) => {
+    const targetExtension = solenoid.active ? 1 : 0;
+    solenoid.extension += (targetExtension - solenoid.extension) * Math.min(1, deltaTime * 6);
+  });
+}
+
+function updateNearbySolenoid() {
+  if (!game.playing) {
+    nearbySolenoid = null;
+    interactionPrompt.hidden = true;
+    return;
+  }
+
+  const playerCenterX = player.x + player.width / 2;
+  const playerCenterY = player.y + player.height / 2;
+  const interactionRange = 82 * game.scale;
+  let closest = null;
+  let closestDistance = interactionRange;
+
+  solenoids.forEach((solenoid) => {
+    const unit = getSolenoidGeometry(solenoid);
+    const distance = Math.hypot(unit.centerX - playerCenterX, unit.centerY - playerCenterY);
+    if (distance < closestDistance) {
+      closest = solenoid;
+      closestDistance = distance;
+    }
+  });
+
+  nearbySolenoid = closest;
+  interactionPrompt.hidden = !nearbySolenoid;
+  interactionPrompt.classList.toggle(
+    "is-aligned",
+    Boolean(nearbySolenoid && nearbySolenoid.alignment === nearbySolenoid.requiredAlignment),
+  );
+  interactionPrompt.classList.toggle("is-active", Boolean(nearbySolenoid && nearbySolenoid.active));
+
+  if (!nearbySolenoid) return;
+  if (nearbySolenoid.active) {
+    interactionText.textContent = `E  //  RETRACT ${nearbySolenoid.id}`;
+  } else if (nearbySolenoid.alignment === nearbySolenoid.requiredAlignment) {
+    interactionText.textContent = `ALIGNED  //  E TO ACTIVATE ${nearbySolenoid.id}`;
+  } else {
+    interactionText.textContent = `E  //  ALIGN ${nearbySolenoid.id}  ${nearbySolenoid.alignment + 1}/4`;
+  }
+}
+
+function interactWithSolenoid() {
+  if (!nearbySolenoid) return;
+
+  if (nearbySolenoid.active) {
+    nearbySolenoid.active = false;
+  } else if (nearbySolenoid.alignment !== nearbySolenoid.requiredAlignment) {
+    nearbySolenoid.alignment = (nearbySolenoid.alignment + 1) % 4;
+  } else {
+    nearbySolenoid.active = true;
+  }
+  updateNearbySolenoid();
 }
 
 function drawEngineer() {
@@ -550,6 +773,11 @@ function drawEngineer() {
 function startGame() {
   game.playing = true;
   pressedKeys.clear();
+  solenoids.forEach((solenoid) => {
+    solenoid.alignment = 0;
+    solenoid.active = false;
+    solenoid.extension = 0;
+  });
   player.x = game.width * 0.075;
   player.y = game.height * 0.79 - player.height;
   player.velocityX = 0;
@@ -559,23 +787,27 @@ function startGame() {
   launchMessage.textContent = "";
   titleScreen.classList.add("is-playing");
   gameHud.hidden = false;
+  updateNearbySolenoid();
 }
 
 function exitGame() {
   game.playing = false;
   pressedKeys.clear();
+  interactionPrompt.hidden = true;
+  nearbySolenoid = null;
   gameHud.hidden = true;
   titleScreen.classList.remove("is-playing");
   playButton.focus();
 }
 
 function handleKeyDown(event) {
-  if (game.playing && ["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
+  if (game.playing && ["ArrowLeft", "ArrowRight", "Space", "KeyE"].includes(event.code)) {
     event.preventDefault();
   }
   if (!game.playing) return;
 
   pressedKeys.add(event.key.length === 1 ? event.key.toLowerCase() : event.key);
+  if (event.code === "KeyE" && !event.repeat) interactWithSolenoid();
   if (event.code === "Space" && player.grounded && !event.repeat) {
     player.velocityY = -590 * game.scale;
     player.grounded = false;
