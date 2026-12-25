@@ -123,10 +123,10 @@ const levelConfigs = {
     platforms: [
       { x: 0.12, y: 0.69, width: 0.14 },
       { x: 0.32, y: 0.6, width: 0.13, motion: { axis: "x", range: 0.065, speed: 1.45 } },
-      { x: 0.5, y: 0.5, width: 0.13 },
+      { x: 0.47, y: 0.5, width: 0.13 },
       { x: 0.68, y: 0.61, width: 0.13, motion: { axis: "y", range: 0.065, speed: 1.8 } },
       { x: 0.81, y: 0.5, width: 0.12 },
-      { x: 0.73, y: 0.69, width: 0.14 },
+      { x: 0.82, y: 0.69, width: 0.18 },
     ],
     solenoids: [
       { id: "MAG-01", ledge: 0, requiredAlignment: 1 },
@@ -151,7 +151,7 @@ const levelConfigs = {
         to: { x: 0.44, y: 0.58 },
         orientation: "horizontal",
         length: 0.12,
-        phaseOffset: 0,
+        phaseOffset: 2.2,
       },
       {
         id: "ARC-02",
@@ -159,7 +159,7 @@ const levelConfigs = {
         to: { x: 0.68, y: 0.62 },
         orientation: "vertical",
         length: 0.14,
-        phaseOffset: 1.5,
+        phaseOffset: 3,
       },
       {
         id: "ARC-03",
@@ -167,7 +167,7 @@ const levelConfigs = {
         to: { x: 0.88, y: 0.54 },
         orientation: "horizontal",
         length: 0.12,
-        phaseOffset: 3,
+        phaseOffset: 2.5,
       },
     ],
     exit: { x: 0.93, y: 0.54, width: 0.06 },
@@ -2006,12 +2006,16 @@ function updateNearbySolenoid() {
     }
   });
 
-  if (exitDoor.openProgress < 0.98 && !exitDoor.openRequested) {
+  const allLocksUnlocked = pinLocks.every((pinLock) => pinLock.unlocked);
+  if (
+    exitDoor.openProgress < 0.98 &&
+    !exitDoor.openRequested &&
+    (!closest || allLocksUnlocked)
+  ) {
     const door = getExitGeometry();
-    const distance = Math.hypot(
-      door.x + door.width / 2 - playerCenterX,
-      door.y + door.height / 2 - playerCenterY,
-    );
+    const nearestDoorX = Math.max(door.x, Math.min(playerCenterX, door.x + door.width));
+    const nearestDoorY = Math.max(door.y, Math.min(playerCenterY, door.y + door.height));
+    const distance = Math.hypot(nearestDoorX - playerCenterX, nearestDoorY - playerCenterY);
     if (distance < closestDistance) {
       closest = null;
       closestIsExit = true;
@@ -2031,10 +2035,9 @@ function updateNearbySolenoid() {
 
   if (nearbyExit) {
     const unlockedCount = pinLocks.filter((pinLock) => pinLock.unlocked).length;
-    const allUnlocked = unlockedCount === pinLocks.length;
-    interactionPrompt.classList.toggle("is-locked", !allUnlocked);
-    interactionPrompt.classList.toggle("is-unlocked", allUnlocked);
-    interactionText.textContent = allUnlocked
+    interactionPrompt.classList.toggle("is-locked", !allLocksUnlocked);
+    interactionPrompt.classList.toggle("is-unlocked", allLocksUnlocked);
+    interactionText.textContent = allLocksUnlocked
       ? "E  //  OPEN EXIT"
       : `EXIT SEALED  //  ${unlockedCount}/${pinLocks.length} PIN-LOCKS`;
     return;

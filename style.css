@@ -1711,6 +1711,10 @@ a:focus-visible {
     left: 20px;
   }
 
+  .bottombar {
+    display: none;
+  }
+
   .topbar__right {
     gap: 7px;
   }
@@ -1816,7 +1820,7 @@ a:focus-visible {
   }
 
   .sequence-panel {
-    top: 278px;
+    top: clamp(210px, 36vh, 278px);
     width: calc(100vw - 36px);
     padding: 8px 9px 7px;
   }
