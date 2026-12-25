@@ -7,14 +7,23 @@ const manualButton = document.querySelector("#instructions-button");
 const manualCloseButton = document.querySelector("#manual-close");
 const manualAckButton = document.querySelector("#manual-ack");
 const playButton = document.querySelector("#play-button");
-const audioToggle = document.querySelector("#audio-toggle");
-const audioToggleLabel = document.querySelector("#audio-toggle-label");
+const audioToggleButtons = Array.from(document.querySelectorAll("[data-audio-toggle]"));
 const levelSelect = document.querySelector("#level-select");
+const levelSelectionScreen = document.querySelector("#level-selection-screen");
+const levelOneCard = document.querySelector("#level-one-card");
+const levelTwoCard = document.querySelector("#level-two-card");
+const levelTwoAccess = document.querySelector("#level-two-access");
+const levelSelectBackButton = document.querySelector("#level-select-back");
 const launchMessage = document.querySelector("#launch-message");
 const titleScreen = document.querySelector(".title-screen");
+const brandHomeLink = document.querySelector("#brand-home");
 const gameHud = document.querySelector("#game-hud");
 const activeSector = document.querySelector("#active-sector");
-const exitGameButton = document.querySelector("#exit-game");
+const pauseGameButton = document.querySelector("#pause-game");
+const pauseScreen = document.querySelector("#pause-screen");
+const resumeGameButton = document.querySelector("#resume-game");
+const pauseRestartButton = document.querySelector("#pause-restart-game");
+const pauseMainMenuButton = document.querySelector("#pause-main-menu");
 const interactionPrompt = document.querySelector("#interaction-prompt");
 const interactionText = document.querySelector("#interaction-text");
 const missionObjective = document.querySelector("#mission-objective");
@@ -239,6 +248,7 @@ const game = {
   playing: false,
   completed: false,
   startedAt: 0,
+  pausedAt: 0,
   mistakes: 0,
   bestCombo: 0,
   completedLevel: "01",
@@ -248,22 +258,28 @@ const game = {
 };
 
 function updateAudioToggle() {
-  audioToggleLabel.textContent = audioMuted ? "AUDIO OFF" : "AUDIO ON";
-  audioToggle.setAttribute("aria-label", audioMuted ? "Unmute audio" : "Mute audio");
-  audioToggle.setAttribute("aria-pressed", String(audioMuted));
+  audioToggleButtons.forEach((button) => {
+    button.querySelector("[data-audio-label]").textContent = audioMuted ? "AUDIO OFF" : "AUDIO ON";
+    button.setAttribute("aria-label", audioMuted ? "Unmute audio" : "Mute audio");
+    button.setAttribute("aria-pressed", String(audioMuted));
+  });
 }
 
 function reportAudioError(error) {
-  audioToggleLabel.textContent = "AUDIO ERROR";
-  audioToggle.title = "Browser audio could not be started.";
+  audioToggleButtons.forEach((button) => {
+    button.querySelector("[data-audio-label]").textContent = "AUDIO ERROR";
+    button.title = "Browser audio could not be started.";
+  });
   console.error("Unable to start substation audio.", error);
 }
 
 function initializeAudio() {
   if (!AudioContextConstructor) {
-    audioToggle.disabled = true;
-    audioToggleLabel.textContent = "AUDIO N/A";
-    audioToggle.setAttribute("aria-label", "Audio is not supported by this browser");
+    audioToggleButtons.forEach((button) => {
+      button.disabled = true;
+      button.querySelector("[data-audio-label]").textContent = "AUDIO N/A";
+      button.setAttribute("aria-label", "Audio is not supported by this browser");
+    });
     return false;
   }
 
@@ -1607,7 +1623,7 @@ function drawForeground(width, height) {
 }
 
 function update(deltaTime) {
-  game.elapsed += deltaTime;
+  if (game.playing || pauseScreen.hidden) game.elapsed += deltaTime;
   if (!game.playing) return;
 
   updateMovingPlatforms(deltaTime);
@@ -1906,6 +1922,7 @@ function completeLevel() {
   if (game.completedLevel === "01") {
     levelOneComplete = true;
     sessionStorage.setItem(levelOneStorageKey, "true");
+    updateLevelAvailability();
   }
 
   performanceScore.textContent = score.toLocaleString("en-US");
@@ -2176,7 +2193,13 @@ function drawEngineer() {
 }
 
 function startGame() {
+  if (levelSelect.value === "02" && !levelOneComplete) {
+    openLevelSelection();
+    return;
+  }
   loadLevel(levelSelect.value);
+  levelSelectionScreen.hidden = true;
+  pauseScreen.hidden = true;
   game.playing = true;
   if (initializeAudio()) startAmbientAudio();
   game.completed = false;
@@ -2186,6 +2209,7 @@ function startGame() {
   game.mistakes = 0;
   game.bestCombo = 0;
   game.completedLevel = levelSelect.value;
+  game.pausedAt = 0;
   completionScreen.hidden = true;
   gameOverScreen.hidden = true;
   pressedKeys.clear();
@@ -2236,6 +2260,7 @@ function startGame() {
 
 function exitGame() {
   game.playing = false;
+  game.pausedAt = 0;
   stopAmbientAudio();
   game.completed = false;
   pressedKeys.clear();
@@ -2247,8 +2272,66 @@ function exitGame() {
   tutorialGuide.hidden = true;
   completionScreen.hidden = true;
   gameOverScreen.hidden = true;
+  levelSelectionScreen.hidden = true;
+  pauseScreen.hidden = true;
+  manual.hidden = true;
   titleScreen.classList.remove("is-playing");
   playButton.focus();
+}
+
+function updateLevelAvailability() {
+  const levelTwoUnlocked = levelOneComplete;
+  levelTwoCard.disabled = !levelTwoUnlocked;
+  levelTwoCard.classList.toggle("sector-card--locked", !levelTwoUnlocked);
+  levelTwoCard.querySelector(".sector-card__index i").textContent =
+    levelTwoUnlocked ? "UNLOCKED" : "LOCKED";
+  levelTwoAccess.textContent = levelTwoUnlocked
+    ? "DEPLOY  ↗"
+    : "COMPLETE SECTOR 01 TO UNLOCK";
+}
+
+function openLevelSelection() {
+  updateLevelAvailability();
+  levelSelectionScreen.hidden = false;
+  levelOneCard.focus();
+}
+
+function closeLevelSelection() {
+  levelSelectionScreen.hidden = true;
+  playButton.focus();
+}
+
+function startSelectedLevel(levelId) {
+  if (levelId === "02" && !levelOneComplete) {
+    updateLevelAvailability();
+    return;
+  }
+  if (!Object.prototype.hasOwnProperty.call(levelConfigs, levelId)) {
+    throw new RangeError(`Unknown level: ${levelId}`);
+  }
+  levelSelect.value = levelId;
+  startGame();
+}
+
+function pauseGame() {
+  if (!game.playing) return;
+  game.playing = false;
+  game.pausedAt = performance.now();
+  pressedKeys.clear();
+  stopAmbientAudio();
+  pauseScreen.hidden = false;
+  resumeGameButton.focus();
+}
+
+function resumeGame() {
+  if (pauseScreen.hidden) return;
+  if (game.pausedAt) {
+    game.startedAt += performance.now() - game.pausedAt;
+    game.pausedAt = 0;
+  }
+  pauseScreen.hidden = true;
+  game.playing = true;
+  if (initializeAudio()) startAmbientAudio();
 }
 
 function continueToLevelTwo() {
@@ -2256,8 +2339,7 @@ function continueToLevelTwo() {
     restartLevel();
     return;
   }
-  levelSelect.value = "02";
-  startGame();
+  startSelectedLevel("02");
 }
 
 function restartLevel() {
@@ -2269,6 +2351,12 @@ function handleKeyDown(event) {
   if (event.code === "KeyR" && !event.repeat && (game.playing || !gameOverScreen.hidden)) {
     event.preventDefault();
     restartLevel();
+    return;
+  }
+  if (event.code === "KeyP" && !event.repeat) {
+    if (pauseScreen.hidden && game.playing) pauseGame();
+    else if (!pauseScreen.hidden) resumeGame();
+    event.preventDefault();
     return;
   }
   if (game.playing && ["ArrowLeft", "ArrowRight", "Space", "KeyE"].includes(event.code)) {
@@ -2311,35 +2399,56 @@ function closeManual() {
   manualButton.focus();
 }
 
-function initiateDescent() {
-  const level = levelSelect.value;
-  const levelName = levelSelect.options[levelSelect.selectedIndex].text.split("/").pop().trim();
-  launchMessage.textContent = `SECTOR ${level} // ${levelName} — DEPLOYMENT SYSTEMS STANDBY`;
-}
-
 manualButton.addEventListener("click", openManual);
-audioToggle.addEventListener("click", toggleAudio);
+audioToggleButtons.forEach((button) => button.addEventListener("click", toggleAudio));
+brandHomeLink.addEventListener("click", (event) => {
+  event.preventDefault();
+  if (!manual.hidden) {
+    closeManual();
+  } else if (!levelSelectionScreen.hidden) {
+    closeLevelSelection();
+  } else if (game.playing || !gameHud.hidden || !pauseScreen.hidden ||
+    !completionScreen.hidden || !gameOverScreen.hidden) {
+    exitGame();
+  }
+});
 manualCloseButton.addEventListener("click", closeManual);
 manualAckButton.addEventListener("click", closeManual);
-playButton.addEventListener("click", initiateDescent);
+playButton.addEventListener("click", openLevelSelection);
+levelOneCard.addEventListener("click", () => startSelectedLevel("01"));
+levelTwoCard.addEventListener("click", () => startSelectedLevel("02"));
+levelSelectBackButton.addEventListener("click", closeLevelSelection);
+pauseGameButton.addEventListener("click", pauseGame);
+resumeGameButton.addEventListener("click", resumeGame);
+pauseRestartButton.addEventListener("click", restartLevel);
+pauseMainMenuButton.addEventListener("click", exitGame);
 
 manual.addEventListener("click", (event) => {
   if (event.target === manual) closeManual();
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !manual.hidden) closeManual();
+  if (event.key !== "Escape") return;
+  if (!manual.hidden) {
+    closeManual();
+  } else if (!levelSelectionScreen.hidden) {
+    closeLevelSelection();
+  } else if (!pauseScreen.hidden) {
+    resumeGame();
+  } else if (game.playing) {
+    pauseGame();
+    event.preventDefault();
+  }
 });
 
 document.addEventListener("keydown", handleKeyDown);
 document.addEventListener("keyup", handleKeyUp);
 window.addEventListener("blur", () => pressedKeys.clear());
-playButton.addEventListener("click", startGame);
-exitGameButton.addEventListener("click", exitGame);
 continueLevelButton.addEventListener("click", continueToLevelTwo);
 restartButton.addEventListener("click", restartLevel);
 gameOverRestartButton.addEventListener("click", restartLevel);
 updateAudioToggle();
+updateLevelAvailability();
 window.addEventListener("resize", resizeCanvas);
 loadLevel("01");
 resizeCanvas();

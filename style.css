@@ -132,7 +132,6 @@ a:focus-visible {
 .facility-status,
 .eyebrow,
 .hero__subtitle,
-.level-picker__label,
 .rail-readout__label,
 .rail-index,
 .bottombar,
@@ -280,7 +279,7 @@ a:focus-visible {
 
 .mission-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 152px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 11px;
   width: min(410px, 100%);
   margin-top: 30px;
@@ -288,7 +287,7 @@ a:focus-visible {
 
 .play-button,
 .instructions-button,
-.level-picker__select-wrap {
+.manual__ack {
   min-height: 49px;
   border: 1px solid var(--line);
   background: rgba(11, 20, 23, 0.72);
@@ -350,57 +349,13 @@ a:focus-visible {
   font-size: 15px;
 }
 
-.level-picker {
-  display: grid;
-  gap: 6px;
-}
-
-.level-picker__label {
-  color: #849994;
-  font-size: 7px;
-}
-
-.level-picker__select-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 39px;
-}
-
-.level-picker select {
-  width: 100%;
-  height: 100%;
-  padding: 0 26px 0 10px;
-  appearance: none;
-  border: 0;
-  outline-offset: -3px;
-  background: transparent;
-  color: #dae7e0;
-  cursor: pointer;
-  font-size: 8px;
-  letter-spacing: 0.04em;
-}
-
-.level-picker option {
-  background: #10191c;
-  color: #e7f2eb;
-}
-
-.level-picker__chevron {
-  position: absolute;
-  right: 10px;
-  top: 8px;
-  color: var(--mint);
-  pointer-events: none;
-}
-
 .instructions-button {
   display: flex;
   align-items: center;
   gap: 9px;
-  align-self: end;
-  min-height: 39px;
-  padding: 0 10px;
+  align-self: stretch;
+  min-height: 49px;
+  padding: 0 17px;
   color: #bccbc5;
   cursor: pointer;
   font-size: 8px;
@@ -426,6 +381,11 @@ a:focus-visible {
 .instructions-button__arrow {
   margin-left: auto;
   color: var(--dim-mint);
+}
+
+.instructions-button,
+.mission-controls .play-button {
+  grid-column: 1;
 }
 
 .launch-message {
@@ -1233,6 +1193,225 @@ a:focus-visible {
   letter-spacing: 0.13em;
 }
 
+.level-selection-screen,
+.pause-screen {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(3, 8, 10, 0.82);
+  backdrop-filter: blur(9px);
+}
+
+.level-selection-screen[hidden],
+.pause-screen[hidden] {
+  display: none;
+}
+
+.level-selection-panel,
+.pause-panel {
+  width: min(590px, 100%);
+  padding: clamp(25px, 5vw, 42px);
+  border: 1px solid rgba(136, 240, 208, 0.4);
+  background: linear-gradient(140deg, rgba(20, 42, 40, 0.98), rgba(8, 16, 20, 0.99) 66%);
+  box-shadow: 0 25px 100px rgba(0, 0, 0, 0.74), inset 0 0 38px rgba(116, 220, 187, 0.05);
+  animation: modal-enter 240ms ease both;
+}
+
+.level-selection-panel h2,
+.pause-panel h2 {
+  margin: 0;
+  color: #eef4ed;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: clamp(48px, 8vw, 66px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 0.78;
+}
+
+.level-selection-panel h2 span,
+.pause-panel h2 span {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(136, 240, 208, 0.8);
+}
+
+.level-selection__intro,
+.pause-panel__message {
+  margin: 17px 0 20px;
+  color: #a4b8af;
+  font-size: 9px;
+  line-height: 1.8;
+}
+
+.sector-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sector-card {
+  display: grid;
+  min-height: 150px;
+  align-content: start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(136, 240, 208, 0.38);
+  background: linear-gradient(145deg, rgba(33, 75, 65, 0.54), rgba(9, 21, 24, 0.88));
+  color: #dce8e2;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.sector-card:not(:disabled):hover {
+  transform: translateY(-2px);
+  border-color: var(--mint);
+  background: linear-gradient(145deg, rgba(43, 107, 89, 0.66), rgba(9, 24, 25, 0.92));
+}
+
+.sector-card:disabled {
+  border-color: rgba(160, 205, 194, 0.16);
+  background: linear-gradient(145deg, rgba(34, 41, 42, 0.58), rgba(10, 15, 17, 0.9));
+  color: #81908a;
+  cursor: not-allowed;
+}
+
+.sector-card__index {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #91aaa0;
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.sector-card__index i {
+  color: var(--mint);
+  font-size: 6px;
+  font-style: normal;
+}
+
+.sector-card:disabled .sector-card__index i {
+  color: #dbac6e;
+}
+
+.sector-card > strong {
+  color: #edf4ed;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 29px;
+  letter-spacing: 0.06em;
+}
+
+.sector-card__detail {
+  color: #8ca198;
+  font-size: 6px;
+  letter-spacing: 0.08em;
+}
+
+.sector-card__launch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(160, 205, 194, 0.16);
+  color: var(--mint);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+
+.sector-card--locked .sector-card__launch {
+  color: #a88961;
+}
+
+.sector-card__launch b {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.menu-back-button {
+  margin-top: 18px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: #9db1a8;
+  cursor: pointer;
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.menu-back-button:hover {
+  color: var(--mint);
+}
+
+.pause-panel {
+  width: min(440px, 100%);
+}
+
+.pause-actions {
+  display: grid;
+  gap: 9px;
+}
+
+.pause-actions .play-button,
+.pause-actions .restart-button {
+  width: 100%;
+}
+
+.pause-actions .play-button {
+  grid-column: 1;
+  min-height: 43px;
+  padding: 0 13px;
+  font-size: 8px;
+}
+
+.pause-main-menu {
+  justify-content: space-between;
+}
+
+.pause-sound-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 17px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.pause-sound-settings > div {
+  display: grid;
+  gap: 5px;
+}
+
+.pause-sound-settings strong {
+  color: #d9e8e0;
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.pause-sound-settings > div > span {
+  color: #85988f;
+  font-size: 7px;
+}
+
+.pause-panel__hint {
+  margin: 14px 0 0;
+  color: #81948a;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.pause-panel__hint kbd {
+  padding: 3px 5px;
+  border: 1px solid rgba(136, 240, 208, 0.28);
+  color: #c3d7cc;
+  font: inherit;
+}
+
 .completion-screen {
   position: absolute;
   z-index: 8;
@@ -1532,6 +1711,17 @@ a:focus-visible {
     left: 20px;
   }
 
+  .topbar__right {
+    gap: 7px;
+  }
+
+  .audio-toggle {
+    min-height: 28px;
+    gap: 5px;
+    padding: 0 7px;
+    font-size: 6px;
+  }
+
   .facility-status {
     gap: 7px;
     font-size: 7px;
@@ -1562,7 +1752,7 @@ a:focus-visible {
   }
 
   .mission-controls {
-    grid-template-columns: minmax(0, 1fr) 130px;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     margin-top: 20px;
   }
@@ -1666,6 +1856,26 @@ a:focus-visible {
     font-size: 62px;
   }
 
+  .level-selection-screen,
+  .pause-screen {
+    padding: 14px;
+  }
+
+  .level-selection-panel,
+  .pause-panel {
+    padding: 24px 20px;
+  }
+
+  .sector-card-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .sector-card {
+    min-height: 120px;
+    gap: 7px;
+  }
+
   .completion-actions {
     flex-direction: column;
   }
@@ -1694,14 +1904,8 @@ a:focus-visible {
     grid-column: 1;
   }
 
-  .level-picker,
   .instructions-button {
     width: 100%;
-  }
-
-  .level-picker {
-    grid-template-columns: 1fr 1.6fr;
-    align-items: center;
   }
 }
 

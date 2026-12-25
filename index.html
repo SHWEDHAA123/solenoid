@@ -25,7 +25,7 @@
       <div class="screen-vignette" aria-hidden="true"></div>
 
       <header class="topbar">
-        <a class="brand-mark" href="#" aria-label="G1343 home">
+        <a class="brand-mark" id="brand-home" href="#" aria-label="G1343 home">
           <span class="brand-mark__glyph">G</span>
           <span class="brand-mark__copy">
             <strong>G1343</strong>
@@ -33,9 +33,9 @@
           </span>
         </a>
         <div class="topbar__right">
-          <button class="audio-toggle" id="audio-toggle" type="button" aria-label="Mute audio" aria-pressed="false">
+          <button class="audio-toggle" id="audio-toggle" data-audio-toggle type="button" aria-label="Mute audio" aria-pressed="false">
             <span class="audio-toggle__lamp" aria-hidden="true"></span>
-            <span id="audio-toggle-label">AUDIO ON</span>
+            <span id="audio-toggle-label" data-audio-label>AUDIO ON</span>
           </button>
           <div class="facility-status">
             <span class="facility-status__pulse"></span>
@@ -47,7 +47,7 @@
       </header>
 
       <section class="hero" aria-labelledby="game-title">
-        <p class="eyebrow"><span>FIELD OPERATION</span> &nbsp; / &nbsp; 01—07</p>
+        <p class="eyebrow"><span>MAIN MENU</span> &nbsp; / &nbsp; FIELD OPERATIONS</p>
         <h1 id="game-title">CONDUIT<br /><span>SOLENOID</span></h1>
         <p class="hero__subtitle">DESCEND INTO THE LIVE-WIRE FRONTIER</p>
         <div class="hero__rule"><span></span></div>
@@ -59,21 +59,9 @@
         <div class="mission-controls">
           <button class="play-button" id="play-button" type="button">
             <span class="play-button__icon" aria-hidden="true"></span>
-            <span>INITIATE DESCENT</span>
+            <span>SELECT SECTOR</span>
             <span class="play-button__arrow" aria-hidden="true">↗</span>
           </button>
-
-          <label class="level-picker">
-            <span class="level-picker__label">SELECT SECTOR</span>
-            <span class="level-picker__select-wrap">
-              <select id="level-select" aria-label="Select sector">
-                <option value="01">01 &nbsp; / &nbsp; COLD START</option>
-                <option value="02">02 &nbsp; / &nbsp; BUS BAR</option>
-                <option value="03">03 &nbsp; / &nbsp; THE DEEP CORE</option>
-              </select>
-              <span class="level-picker__chevron" aria-hidden="true">⌄</span>
-            </span>
-          </label>
 
           <button class="instructions-button" id="instructions-button" type="button">
             <span class="instructions-button__icon" aria-hidden="true">?</span>
@@ -83,6 +71,33 @@
         </div>
 
         <p class="launch-message" id="launch-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="level-selection-screen" id="level-selection-screen" role="dialog" aria-modal="true" aria-labelledby="level-selection-title" hidden>
+        <div class="level-selection-panel">
+          <p class="eyebrow">G1343 // DEPLOYMENT CONTROL</p>
+          <h2 id="level-selection-title">SELECT<br /><span>SECTOR</span></h2>
+          <p class="level-selection__intro">Choose an available operation. New sectors unlock through field completion.</p>
+          <div class="sector-card-grid">
+            <button class="sector-card" id="level-one-card" type="button">
+              <span class="sector-card__index">SECTOR 01 <i>AVAILABLE</i></span>
+              <strong>COLD START</strong>
+              <span class="sector-card__detail">TRAINING BAY // LOW PRESSURE</span>
+              <span class="sector-card__launch">DEPLOY <b>↗</b></span>
+            </button>
+            <button class="sector-card sector-card--locked" id="level-two-card" type="button" disabled aria-describedby="level-two-access">
+              <span class="sector-card__index">SECTOR 02 <i>LOCKED</i></span>
+              <strong>BUS BAR</strong>
+              <span class="sector-card__detail">HIGH-PRESSURE SUBSTATION</span>
+              <span class="sector-card__launch" id="level-two-access">COMPLETE SECTOR 01 TO UNLOCK</span>
+            </button>
+          </div>
+          <button class="menu-back-button" id="level-select-back" type="button">← BACK TO MAIN MENU</button>
+          <select id="level-select" aria-hidden="true" tabindex="-1" hidden>
+            <option value="01">01 / COLD START</option>
+            <option value="02">02 / BUS BAR</option>
+          </select>
+        </div>
       </section>
 
       <section class="game-hud" id="game-hud" aria-label="Mission status" hidden>
@@ -117,7 +132,7 @@
           <span class="game-status" id="game-status" data-state="active"><i aria-hidden="true"></i><b id="game-status-text">OPERATION LIVE</b></span>
           <span class="shadow-status" id="shadow-status" hidden><i aria-hidden="true"></i>SHADOW ECHO 3.0s</span>
         </div>
-        <button class="game-hud__exit" id="exit-game" type="button">ABORT MISSION <span>↗</span></button>
+        <button class="game-hud__exit" id="pause-game" type="button">PAUSE <span>Ⅱ</span></button>
       </section>
       <section class="sequence-panel" id="sequence-panel" aria-label="Solenoid activation sequence" hidden>
         <div class="sequence-panel__heading">
@@ -199,8 +214,10 @@
             <div><span class="keycap">A</span><span class="keycap">D</span><strong>Move through the facility</strong></div>
             <div><span class="keycap keycap--wide">SPACE</span><strong>Jump across live gaps</strong></div>
             <div><span class="keycap">E</span><strong>Align and activate solenoids</strong></div>
+            <div><span class="keycap">P</span><strong>Pause or resume the operation</strong></div>
+            <div><span class="keycap">R</span><strong>Restart the current sector</strong></div>
           </div>
-          <p class="manual__warning"><span>i</span> Training bay is isolated. Conduits are visual-only; there are no voltage hazards.</p>
+            <p class="manual__warning"><span>i</span> Sector 01 is a safe training bay. Sector 02 introduces arcing surges and a delayed shadow.</p>
           <button class="manual__ack" id="manual-ack" type="button">ACKNOWLEDGED <span>→</span></button>
         </div>
       </section>
@@ -242,6 +259,33 @@
             <span class="play-button__arrow" aria-hidden="true">↻</span>
           </button>
           <p class="game-over-hint">PRESS <kbd>R</kbd> TO REDEPLOY</p>
+        </div>
+      </section>
+
+      <section class="pause-screen" id="pause-screen" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+        <div class="pause-panel">
+          <p class="eyebrow">G1343 // OPERATION HOLD</p>
+          <h2 id="pause-title">SYSTEMS<br /><span>PAUSED</span></h2>
+          <p class="pause-panel__message">Your current sector is suspended. Resume when you are ready.</p>
+          <div class="pause-actions">
+            <button class="play-button" id="resume-game" type="button">
+              <span>RESUME OPERATION</span>
+              <span class="play-button__arrow" aria-hidden="true">▶</span>
+            </button>
+            <button class="restart-button" id="pause-restart-game" type="button">RESTART SECTOR <span>↻</span></button>
+            <button class="restart-button pause-main-menu" id="pause-main-menu" type="button">RETURN TO MAIN MENU <span>↗</span></button>
+          </div>
+          <div class="pause-sound-settings">
+            <div>
+              <strong>SOUND SETTINGS</strong>
+              <span>Master ambience and effects</span>
+            </div>
+            <button class="audio-toggle" data-audio-toggle type="button" aria-label="Mute audio" aria-pressed="false">
+              <span class="audio-toggle__lamp" aria-hidden="true"></span>
+              <span data-audio-label>AUDIO ON</span>
+            </button>
+          </div>
+          <p class="pause-panel__hint">PRESS <kbd>ESC</kbd> OR <kbd>P</kbd> TO RESUME</p>
         </div>
       </section>
     </main>
