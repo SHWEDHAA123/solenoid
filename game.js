@@ -54,6 +54,7 @@ const player = {
   velocityY: 0,
   grounded: false,
   groundedPlatformId: null,
+  hitCooldown: 0,
 };
 
 const levelConfigs = {
@@ -79,6 +80,7 @@ const levelConfigs = {
       { id: "PIN-03", solenoidId: "MAG-03", x: 0.68, y: 0.35 },
       { id: "PIN-04", solenoidId: "MAG-04", x: 0.85, y: 0.4 },
     ],
+    hazards: [],
     exit: { x: 0.91, y: 0.51, width: 0.085 },
   },
   "02": {
@@ -109,6 +111,32 @@ const levelConfigs = {
       { id: "PIN-05", solenoidId: "MAG-05", x: 0.82, y: 0.28 },
       { id: "PIN-06", solenoidId: "MAG-06", x: 0.88, y: 0.41 },
     ],
+    hazards: [
+      {
+        id: "ARC-01",
+        from: { x: 0.28, y: 0.65 },
+        to: { x: 0.44, y: 0.58 },
+        orientation: "horizontal",
+        length: 0.12,
+        phaseOffset: 0,
+      },
+      {
+        id: "ARC-02",
+        from: { x: 0.6, y: 0.45 },
+        to: { x: 0.68, y: 0.62 },
+        orientation: "vertical",
+        length: 0.14,
+        phaseOffset: 1.5,
+      },
+      {
+        id: "ARC-03",
+        from: { x: 0.75, y: 0.61 },
+        to: { x: 0.88, y: 0.54 },
+        orientation: "horizontal",
+        length: 0.12,
+        phaseOffset: 3,
+      },
+    ],
     exit: { x: 0.93, y: 0.54, width: 0.06 },
   },
 };
@@ -117,6 +145,7 @@ let currentLevelId = "01";
 let solenoids = [];
 let pinLocks = [];
 let movingPlatforms = [];
+let voltageHazards = [];
 
 const particles = [];
 const maxParticles = 72;
@@ -186,6 +215,7 @@ const game = {
   bestCombo: 0,
   completedLevel: "01",
   screenFlash: 0,
+  damageFlash: 0,
   shakeTime: 0,
 };
 
@@ -246,6 +276,11 @@ function loadLevel(levelId) {
       };
     })
     .filter(Boolean);
+  voltageHazards = config.hazards.map((hazard) => ({
+    ...hazard,
+    clock: hazard.phaseOffset,
+    state: "safe",
+  }));
   activationSequence.order = solenoids.map((solenoid) => solenoid.id);
   activationSequence.period = config.rhythmPeriod;
   activationSequence.timingWindow = config.timingWindow;
@@ -304,6 +339,7 @@ function drawBackground() {
   if (game.playing) {
     drawPinLockConduits();
     drawPinLocks();
+    drawVoltageHazards();
     drawExitDoor();
   }
   drawForeground(width, height);
@@ -658,6 +694,196 @@ function drawPinLocks() {
   });
 }
 
+function getHazardSchedule(hazard) {
+  const period = 4.4;
+  const warningDuration = 1.2;
+  const surgeDuration = 0.8;
+  const cycle = Math.floor(hazard.clock / period);
+  const cycleTime = hazard.clock % period;
+  const from = cycle % 2 === 0 ? hazard.from : hazard.to;
+  const to = cycle % 2 === 0 ? hazard.to : hazard.from;
+  let state = "safe";
+  let progress = 1;
+  let warningRemaining = 0;
+
+  if (cycleTime < warningDuration) {
+    state = "warning";
+    progress = 0;
+    warningRemaining = warningDuration - cycleTime;
+  } else if (cycleTime < warningDuration + surgeDuration) {
+    state = "active";
+    progress = (cycleTime - warningDuration) / surgeDuration;
+  }
+
+  return {
+    state,
+    progress,
+    warningRemaining,
+    from,
+    to,
+    centerX: game.width * (from.x + (to.x - from.x) * progress),
+    centerY: game.height * (from.y + (to.y - from.y) * progress),
+  };
+}
+
+function getHazardZone(hazard, schedule) {
+  const length = hazard.orientation === "horizontal"
+    ? game.width * hazard.length
+    : game.height * hazard.length;
+  const thickness = 18 * game.scale;
+  return hazard.orientation === "horizontal"
+    ? {
+        x: schedule.centerX - length / 2,
+        y: schedule.centerY - thickness / 2,
+        width: length,
+        height: thickness,
+      }
+    : {
+        x: schedule.centerX - thickness / 2,
+        y: schedule.centerY - length / 2,
+        width: thickness,
+        height: length,
+      };
+}
+
+function drawVoltageHazards() {
+  voltageHazards.forEach((hazard) => {
+    const schedule = getHazardSchedule(hazard);
+    const startX = game.width * schedule.from.x;
+    const startY = game.height * schedule.from.y;
+    const endX = game.width * schedule.to.x;
+    const endY = game.height * schedule.to.y;
+    const beaconPulse = (Math.sin(game.elapsed * 14 + hazard.phaseOffset * 4) + 1) / 2;
+
+    context.save();
+    context.beginPath();
+    context.moveTo(startX, startY);
+    context.lineTo(endX, endY);
+    context.setLineDash(schedule.state === "warning" ? [5, 6] : [3, 8]);
+    context.strokeStyle = schedule.state === "warning"
+      ? `rgba(255, 174, 88, ${0.38 + beaconPulse * 0.38})`
+      : "rgba(172, 119, 205, 0.18)";
+    context.lineWidth = 1;
+    context.stroke();
+    context.setLineDash([]);
+
+    [startX, endX].forEach((x, index) => {
+      const y = index === 0 ? startY : endY;
+      context.beginPath();
+      context.arc(x, y, schedule.state === "warning" ? 4 + beaconPulse * 2 : 3, 0, Math.PI * 2);
+      context.fillStyle = schedule.state === "warning"
+        ? `rgba(255, 189, 105, ${0.55 + beaconPulse * 0.4})`
+        : "rgba(183, 142, 207, 0.32)";
+      context.shadowColor = schedule.state === "warning" ? "#ffae58" : "transparent";
+      context.shadowBlur = schedule.state === "warning" ? 10 : 0;
+      context.fill();
+    });
+
+    if (schedule.state === "warning") {
+      context.fillStyle = "#ffd19a";
+      context.font = `${Math.max(7, 8 * game.scale)}px 'IBM Plex Mono', monospace`;
+      context.fillText(`${hazard.id} // SURGE ${schedule.warningRemaining.toFixed(1)}s`, startX + 8, startY - 10);
+    } else if (schedule.state === "active") {
+      drawHazardArc(hazard, schedule);
+    }
+    context.restore();
+  });
+}
+
+function drawHazardArc(hazard, schedule) {
+  const zone = getHazardZone(hazard, schedule);
+  const horizontal = hazard.orientation === "horizontal";
+  const length = horizontal ? zone.width : zone.height;
+  const centerX = schedule.centerX;
+  const centerY = schedule.centerY;
+  const pointCount = 8;
+
+  context.save();
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  for (let layer = 0; layer < 3; layer += 1) {
+    context.beginPath();
+    for (let point = 0; point <= pointCount; point += 1) {
+      const along = -length / 2 + length * point / pointCount;
+      const offset = Math.sin(point * 2.4 + game.elapsed * 62 + hazard.phaseOffset) *
+        (4 + layer * 2) * game.scale;
+      const x = horizontal ? centerX + along : centerX + offset;
+      const y = horizontal ? centerY + offset : centerY + along;
+      if (point === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    }
+    context.strokeStyle = layer === 0 ? "rgba(225, 83, 255, 0.28)" : layer === 1 ? "#e578ff" : "#e4fbff";
+    context.shadowColor = "#e34fff";
+    context.shadowBlur = layer === 0 ? 20 : 10;
+    context.lineWidth = layer === 0 ? 16 : layer === 1 ? 7 : 2;
+    context.stroke();
+  }
+  context.restore();
+}
+
+function updateVoltageHazards(deltaTime) {
+  voltageHazards.forEach((hazard) => {
+    const previousState = hazard.state;
+    hazard.clock += deltaTime;
+    const currentState = getHazardSchedule(hazard).state;
+    hazard.state = currentState;
+    if (currentState === "warning" && previousState !== "warning") {
+      setSequenceFeedback(`${hazard.id} // ARC SURGE INCOMING`, "warning");
+    }
+  });
+}
+
+function checkVoltageHazardCollision() {
+  if (currentLevelId !== "02" || player.hitCooldown > 0) return;
+
+  const hitHazard = voltageHazards.find((hazard) => {
+    const schedule = getHazardSchedule(hazard);
+    if (schedule.state !== "active") return false;
+    const zone = getHazardZone(hazard, schedule);
+    return (
+      player.x < zone.x + zone.width &&
+      player.x + player.width > zone.x &&
+      player.y < zone.y + zone.height &&
+      player.y + player.height > zone.y
+    );
+  });
+  if (!hitHazard) return;
+
+  spawnHazardSparks(player.x + player.width / 2, player.y + player.height / 2);
+  player.hitCooldown = 1.5;
+  player.x = game.width * 0.055;
+  player.y = game.height * getLevelConfig().floorY - player.height;
+  player.velocityX = 0;
+  player.velocityY = 0;
+  player.grounded = true;
+  player.groundedPlatformId = "floor";
+  activationSequence.combo = 0;
+  game.mistakes += 1;
+  game.damageFlash = 0.42;
+  game.shakeTime = 0.22;
+  setSequenceFeedback(`${hitHazard.id} // ARC CONTACT — RETURN TO SAFE BAY`, "miss");
+  updateSequenceDisplay();
+}
+
+function spawnHazardSparks(x, y) {
+  const colors = ["#ff9bff", "#d9f9ff", "#ffcb81"];
+  for (let index = 0; index < 12 && particles.length < maxParticles; index += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 55 + Math.random() * 95;
+    const lifetime = 0.24 + Math.random() * 0.35;
+    particles.push({
+      x,
+      y,
+      velocityX: Math.cos(angle) * speed,
+      velocityY: Math.sin(angle) * speed,
+      life: lifetime,
+      lifetime,
+      length: 2 + Math.random() * 4,
+      color: colors[index % colors.length],
+    });
+  }
+}
+
 function getExitGeometry() {
   const exit = getLevelConfig().exit;
   return {
@@ -989,7 +1215,10 @@ function update(deltaTime) {
   updateMovingPlatforms(deltaTime);
   carryPlayerOnMovingPlatform();
   game.screenFlash = Math.max(0, game.screenFlash - deltaTime);
+  game.damageFlash = Math.max(0, game.damageFlash - deltaTime);
   game.shakeTime = Math.max(0, game.shakeTime - deltaTime);
+  player.hitCooldown = Math.max(0, player.hitCooldown - deltaTime);
+  updateVoltageHazards(deltaTime);
   updateRhythm(deltaTime);
   const movingLeft = pressedKeys.has("ArrowLeft") || pressedKeys.has("a");
   const movingRight = pressedKeys.has("ArrowRight") || pressedKeys.has("d");
@@ -1010,6 +1239,7 @@ function update(deltaTime) {
   player.y += player.velocityY * deltaTime;
   player.grounded = false;
   resolveVerticalCollision(previousY, previousBottom);
+  checkVoltageHazardCollision();
   updateSolenoids(deltaTime);
   updateNearbySolenoid();
   updateTutorial();
@@ -1033,6 +1263,10 @@ function render() {
   drawParticles();
   if (game.screenFlash > 0) {
     context.fillStyle = `rgba(119, 239, 209, ${(game.screenFlash / 0.2) * 0.045})`;
+    context.fillRect(0, 0, game.width, game.height);
+  }
+  if (game.damageFlash > 0) {
+    context.fillStyle = `rgba(255, 75, 96, ${(game.damageFlash / 0.42) * 0.12})`;
     context.fillRect(0, 0, game.width, game.height);
   }
   context.restore();
@@ -1289,6 +1523,7 @@ function completeLevel() {
 function setSequenceFeedback(message, result) {
   sequenceFeedback.textContent = message;
   sequenceFeedback.classList.toggle("is-error", result === "miss");
+  sequenceFeedback.classList.toggle("is-warning", result === "warning");
   timingMeter.classList.remove("is-hit", "is-miss");
   if (result === "hit") timingMeter.classList.add("is-hit");
   if (result === "miss") timingMeter.classList.add("is-miss");
@@ -1466,6 +1701,9 @@ function drawEngineer() {
 
   context.save();
   context.translate(x, y);
+  if (player.hitCooldown > 0 && Math.floor(game.elapsed * 12) % 2 === 0) {
+    context.globalAlpha = 0.42;
+  }
   if (velocityX < -12) {
     context.translate(width, 0);
     context.scale(-1, 1);
@@ -1553,6 +1791,7 @@ function startGame() {
   exitDoor.openProgress = 0;
   particles.length = 0;
   game.screenFlash = 0;
+  game.damageFlash = 0;
   game.shakeTime = 0;
   activationSequence.index = 0;
   activationSequence.elapsed = 0;
@@ -1571,6 +1810,7 @@ function startGame() {
   player.velocityY = 0;
   player.grounded = true;
   player.groundedPlatformId = "floor";
+  player.hitCooldown = 0;
   activeSector.textContent = `SECTOR ${levelSelect.value} / ${levelSelect.options[levelSelect.selectedIndex].text.split("/").pop().trim()}`;
   missionObjective.textContent = `PIN-LOCKS  0/${pinLocks.length} RELEASED`;
   launchMessage.textContent = "";

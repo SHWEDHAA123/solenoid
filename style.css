@@ -636,6 +636,11 @@ a:focus-visible {
   color: #f18a7a;
 }
 
+.sequence-feedback.is-warning {
+  color: #f0bf74;
+  text-shadow: 0 0 8px rgba(240, 173, 85, 0.3);
+}
+
 .tutorial-guide {
   position: absolute;
   z-index: 3;
