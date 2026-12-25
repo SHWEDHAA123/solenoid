@@ -7,6 +7,8 @@ const manualButton = document.querySelector("#instructions-button");
 const manualCloseButton = document.querySelector("#manual-close");
 const manualAckButton = document.querySelector("#manual-ack");
 const playButton = document.querySelector("#play-button");
+const audioToggle = document.querySelector("#audio-toggle");
+const audioToggleLabel = document.querySelector("#audio-toggle-label");
 const levelSelect = document.querySelector("#level-select");
 const launchMessage = document.querySelector("#launch-message");
 const titleScreen = document.querySelector(".title-screen");
@@ -54,6 +56,12 @@ const gameOverHealth = document.querySelector("#game-over-health");
 const gameOverRestartButton = document.querySelector("#game-over-restart");
 const maxHealth = 3;
 let health = maxHealth;
+const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+let audioContext = null;
+let masterGain = null;
+let ambientGain = null;
+let ambientActive = false;
+let audioMuted = false;
 const levelOneStorageKey = "g1343.conduit-solenoid.level01-complete";
 let levelOneComplete = sessionStorage.getItem(levelOneStorageKey) === "true";
 if (levelOneComplete) {
@@ -238,6 +246,167 @@ const game = {
   damageFlash: 0,
   shakeTime: 0,
 };
+
+function updateAudioToggle() {
+  audioToggleLabel.textContent = audioMuted ? "AUDIO OFF" : "AUDIO ON";
+  audioToggle.setAttribute("aria-label", audioMuted ? "Unmute audio" : "Mute audio");
+  audioToggle.setAttribute("aria-pressed", String(audioMuted));
+}
+
+function reportAudioError(error) {
+  audioToggleLabel.textContent = "AUDIO ERROR";
+  audioToggle.title = "Browser audio could not be started.";
+  console.error("Unable to start substation audio.", error);
+}
+
+function initializeAudio() {
+  if (!AudioContextConstructor) {
+    audioToggle.disabled = true;
+    audioToggleLabel.textContent = "AUDIO N/A";
+    audioToggle.setAttribute("aria-label", "Audio is not supported by this browser");
+    return false;
+  }
+
+  if (!audioContext) {
+    audioContext = new AudioContextConstructor();
+    masterGain = audioContext.createGain();
+    masterGain.gain.value = audioMuted ? 0 : 0.42;
+    masterGain.connect(audioContext.destination);
+  }
+
+  if (audioContext.state === "suspended") {
+    audioContext.resume().catch(reportAudioError);
+  }
+  return true;
+}
+
+function startAmbientAudio() {
+  if (!audioContext || ambientActive) return;
+
+  if (!ambientGain) {
+    const filter = audioContext.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 240;
+    filter.Q.value = 0.7;
+
+    ambientGain = audioContext.createGain();
+    ambientGain.gain.value = 0.0001;
+    filter.connect(ambientGain);
+    ambientGain.connect(masterGain);
+
+    [
+      { frequency: 48, type: "sine", volume: 0.12 },
+      { frequency: 72, type: "triangle", volume: 0.035 },
+    ].forEach((tone) => {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = tone.type;
+      oscillator.frequency.value = tone.frequency;
+      gain.gain.value = tone.volume;
+      oscillator.connect(gain);
+      gain.connect(filter);
+      oscillator.start();
+    });
+
+    const noiseBuffer = audioContext.createBuffer(
+      1,
+      audioContext.sampleRate * 2,
+      audioContext.sampleRate,
+    );
+    const noiseData = noiseBuffer.getChannelData(0);
+    for (let index = 0; index < noiseData.length; index += 1) {
+      noiseData[index] = (Math.random() * 2 - 1) * 0.12;
+    }
+    const noise = audioContext.createBufferSource();
+    const noiseGain = audioContext.createGain();
+    noise.buffer = noiseBuffer;
+    noise.loop = true;
+    noiseGain.gain.value = 0.018;
+    noise.connect(noiseGain);
+    noiseGain.connect(filter);
+    noise.start();
+  }
+
+  ambientGain.gain.cancelScheduledValues(audioContext.currentTime);
+  ambientGain.gain.setTargetAtTime(0.65, audioContext.currentTime, 0.55);
+  ambientActive = true;
+}
+
+function stopAmbientAudio() {
+  if (!audioContext || !ambientGain || !ambientActive) return;
+  ambientGain.gain.cancelScheduledValues(audioContext.currentTime);
+  ambientGain.gain.setTargetAtTime(0.0001, audioContext.currentTime, 0.12);
+  ambientActive = false;
+}
+
+function playTone(startFrequency, endFrequency, duration, waveform, volume, delay = 0) {
+  if (!audioContext || audioMuted) return;
+  const startTime = audioContext.currentTime + delay;
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  oscillator.type = waveform;
+  oscillator.frequency.setValueAtTime(startFrequency, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startTime + duration);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(volume, startTime + 0.012);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(envelope);
+  envelope.connect(masterGain);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration + 0.02);
+}
+
+function playSoundEffect(effect) {
+  if (!audioContext || audioMuted) return;
+
+  if (effect === "jump") {
+    playTone(190, 390, 0.14, "triangle", 0.09);
+    playTone(430, 620, 0.08, "sine", 0.035, 0.045);
+  } else if (effect === "solenoid") {
+    playTone(420, 180, 0.19, "sawtooth", 0.075);
+    playTone(780, 360, 0.12, "sine", 0.035, 0.035);
+  } else if (effect === "plunger") {
+    playTone(105, 48, 0.2, "sine", 0.13);
+    playTone(230, 82, 0.16, "triangle", 0.055, 0.015);
+  } else if (effect === "unlock") {
+    playTone(510, 760, 0.14, "sine", 0.075);
+    playTone(760, 1040, 0.18, "triangle", 0.055, 0.09);
+  } else if (effect === "warning") {
+    playTone(760, 490, 0.13, "square", 0.045);
+    playTone(760, 490, 0.13, "square", 0.045, 0.22);
+  } else if (effect === "collision") {
+    playTone(142, 46, 0.28, "sawtooth", 0.12);
+    playTone(330, 86, 0.2, "square", 0.045, 0.025);
+  } else if (effect === "complete") {
+    playTone(523, 784, 0.24, "sine", 0.075);
+    playTone(659, 988, 0.26, "sine", 0.065, 0.13);
+    playTone(784, 1175, 0.38, "triangle", 0.075, 0.26);
+  }
+}
+
+function toggleAudio() {
+  audioMuted = !audioMuted;
+  updateAudioToggle();
+  if (audioMuted) {
+    if (masterGain && audioContext) {
+      masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.035);
+    }
+    return;
+  }
+
+  if (!audioContext && game.playing) initializeAudio();
+  if (!audioContext) return;
+  masterGain.gain.setTargetAtTime(0.42, audioContext.currentTime, 0.035);
+  if (audioContext.state === "suspended") {
+    audioContext.resume()
+      .then(() => {
+        if (game.playing) startAmbientAudio();
+      })
+      .catch(reportAudioError);
+  } else if (game.playing) {
+    startAmbientAudio();
+  }
+}
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -990,6 +1159,7 @@ function updateVoltageHazards(deltaTime) {
     if (currentState === "warning" && previousState !== "warning") {
       setSequenceFeedback(`${hazard.id} // ARC SURGE INCOMING`, "warning");
       setGameStatus(`${hazard.id} WARNING`, "warning");
+      playSoundEffect("warning");
     } else if (currentState === "active" && previousState !== "active") {
       setGameStatus(`${hazard.id} SURGE ACTIVE`, "danger");
     } else if (currentState === "safe" && previousState !== "safe") {
@@ -1035,6 +1205,7 @@ function damagePlayer(source, hazardId = "") {
   game.shakeTime = 0.22;
   updateHealthDisplay();
   setGameStatus("SUIT DAMAGE", "danger");
+  playSoundEffect("collision");
 
   const isShadow = source === "shadow";
   setSequenceFeedback(
@@ -1047,6 +1218,7 @@ function damagePlayer(source, hazardId = "") {
 
   if (health === 0) {
     game.playing = false;
+    stopAmbientAudio();
     pressedKeys.clear();
     gameOverMessage.textContent = isShadow
       ? "The trailing shadow drained your suit integrity. This sector is lost."
@@ -1719,6 +1891,8 @@ function updateTutorial() {
 function completeLevel() {
   if (game.completed) return;
 
+  playSoundEffect("complete");
+  stopAmbientAudio();
   const elapsedSeconds = Math.floor((performance.now() - game.startedAt) / 1000);
   const score = Math.max(
     0,
@@ -1775,7 +1949,10 @@ function updateSolenoids(deltaTime) {
 
   pinLocks.forEach((pinLock) => {
     const solenoid = solenoids.find((item) => item.id === pinLock.solenoidId);
-    if (solenoid.active) pinLock.unlocked = true;
+    if (solenoid.active && !pinLock.unlocked) {
+      pinLock.unlocked = true;
+      playSoundEffect("unlock");
+    }
     const targetGlow = pinLock.unlocked ? 1 : 0;
     pinLock.glow += (targetGlow - pinLock.glow) * Math.min(1, deltaTime * 3);
   });
@@ -1905,6 +2082,8 @@ function interactWithSolenoid() {
     return;
   } else {
     nearbySolenoid.active = true;
+    playSoundEffect("solenoid");
+    playSoundEffect("plunger");
     activationSequence.index += 1;
     activationSequence.combo += 1;
     game.bestCombo = Math.max(game.bestCombo, activationSequence.combo);
@@ -1999,6 +2178,7 @@ function drawEngineer() {
 function startGame() {
   loadLevel(levelSelect.value);
   game.playing = true;
+  if (initializeAudio()) startAmbientAudio();
   game.completed = false;
   health = maxHealth;
   setGameStatus("OPERATION LIVE", "active");
@@ -2056,6 +2236,7 @@ function startGame() {
 
 function exitGame() {
   game.playing = false;
+  stopAmbientAudio();
   game.completed = false;
   pressedKeys.clear();
   interactionPrompt.hidden = true;
@@ -2100,6 +2281,7 @@ function handleKeyDown(event) {
   if (event.code === "Space" && player.grounded && !event.repeat) {
     player.velocityY = -590 * game.scale;
     player.grounded = false;
+    playSoundEffect("jump");
     if (tutorialStep === 1) setTutorialStep(2);
   }
 }
@@ -2136,6 +2318,7 @@ function initiateDescent() {
 }
 
 manualButton.addEventListener("click", openManual);
+audioToggle.addEventListener("click", toggleAudio);
 manualCloseButton.addEventListener("click", closeManual);
 manualAckButton.addEventListener("click", closeManual);
 playButton.addEventListener("click", initiateDescent);
@@ -2156,6 +2339,7 @@ exitGameButton.addEventListener("click", exitGame);
 continueLevelButton.addEventListener("click", continueToLevelTwo);
 restartButton.addEventListener("click", restartLevel);
 gameOverRestartButton.addEventListener("click", restartLevel);
+updateAudioToggle();
 window.addEventListener("resize", resizeCanvas);
 loadLevel("01");
 resizeCanvas();
