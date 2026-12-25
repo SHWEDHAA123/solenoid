@@ -66,6 +66,7 @@ function drawBackground() {
   drawConduits(width, height, elapsed);
   drawPlatforms(width, height);
   drawFloor(width, height);
+  drawTutorialMarkers(width, height);
   drawForeground(width, height);
   if (game.playing) drawEngineer();
 }
@@ -241,16 +242,9 @@ function drawConduitPulse(points, progress, index) {
 }
 
 function drawPlatforms(width, height) {
-  const platforms = [
-    { x: 0.04, y: 0.72, w: 0.26 },
-    { x: 0.35, y: 0.63, w: 0.2 },
-    { x: 0.61, y: 0.73, w: 0.31 },
-  ];
+  const platforms = getLedges();
   platforms.forEach((platform, index) => {
-    const x = width * platform.x;
-    const y = height * platform.y;
-    const w = width * platform.w;
-    const depth = Math.max(12, height * 0.025);
+    const { x, y, width: w, depth } = platform;
     const plate = context.createLinearGradient(x, y, x, y + depth);
     plate.addColorStop(0, "#627373");
     plate.addColorStop(0.17, "#354649");
@@ -274,7 +268,59 @@ function drawPlatforms(width, height) {
 
     context.fillStyle = "#10181b";
     context.fillRect(x + 6, y + depth, Math.max(2, w - 12), height * 0.07);
+
+    context.fillStyle = index === 1 ? "rgba(136, 240, 208, 0.7)" : "rgba(183, 199, 186, 0.48)";
+    context.font = "8px 'IBM Plex Mono', monospace";
+    context.fillText(`STEP 0${index + 1}`, x + 3, y - 9);
   });
+}
+
+function getLedges() {
+  const height = game.height;
+  const definitions = [
+    { x: 0.23, y: 0.69, width: 0.16 },
+    { x: 0.44, y: 0.58, width: 0.17 },
+    { x: 0.68, y: 0.68, width: 0.14 },
+    { x: 0.84, y: 0.56, width: 0.12 },
+  ];
+
+  return definitions.map((ledge) => ({
+    x: game.width * ledge.x,
+    y: height * ledge.y,
+    width: game.width * ledge.width,
+    depth: Math.max(12, height * 0.025),
+  }));
+}
+
+function drawTutorialMarkers(width, height) {
+  const floorY = height * 0.79;
+  const safeStartX = width * 0.035;
+  const safeStartWidth = width * 0.15;
+
+  context.save();
+  context.fillStyle = "rgba(118, 230, 190, 0.8)";
+  context.fillRect(safeStartX, floorY + 5, safeStartWidth, 2);
+  context.fillStyle = "rgba(133, 240, 204, 0.82)";
+  context.font = "8px 'IBM Plex Mono', monospace";
+  context.fillText("SAFE ENTRY  /  START", safeStartX, floorY - 11);
+
+  context.strokeStyle = "rgba(239, 177, 91, 0.65)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(width * 0.39, floorY + 6);
+  context.lineTo(width * 0.42, floorY + 6);
+  context.moveTo(width * 0.62, floorY + 6);
+  context.lineTo(width * 0.66, floorY + 6);
+  context.stroke();
+
+  const wallInset = Math.max(9, width * 0.018);
+  context.fillStyle = "#253438";
+  context.fillRect(0, height * 0.1, wallInset, height * 0.69);
+  context.fillRect(width - wallInset, height * 0.1, wallInset, height * 0.69);
+  context.fillStyle = "rgba(159, 186, 174, 0.42)";
+  context.fillRect(wallInset, height * 0.1, 2, height * 0.69);
+  context.fillRect(width - wallInset - 2, height * 0.1, 2, height * 0.69);
+  context.restore();
 }
 
 function drawFloor(width, height) {
@@ -364,12 +410,19 @@ function render() {
 }
 
 function getPlatforms() {
-  return [
-    { x: game.width * 0.04, y: game.height * 0.72, width: game.width * 0.26, height: game.height * 0.095 },
-    { x: game.width * 0.35, y: game.height * 0.63, width: game.width * 0.2, height: game.height * 0.095 },
-    { x: game.width * 0.61, y: game.height * 0.73, width: game.width * 0.31, height: game.height * 0.095 },
-    { x: 0, y: game.height * 0.79, width: game.width, height: game.height * 0.21 },
-  ];
+  const ledges = getLedges().map((ledge) => ({
+    x: ledge.x,
+    y: ledge.y,
+    width: ledge.width,
+    height: ledge.depth + game.height * 0.07,
+  }));
+  ledges.push({
+    x: 0,
+    y: game.height * 0.79,
+    width: game.width,
+    height: game.height * 0.21,
+  });
+  return ledges;
 }
 
 function resolveHorizontalCollision(previousX) {
@@ -497,8 +550,8 @@ function drawEngineer() {
 function startGame() {
   game.playing = true;
   pressedKeys.clear();
-  player.x = game.width * 0.12;
-  player.y = game.height * 0.72 - player.height;
+  player.x = game.width * 0.075;
+  player.y = game.height * 0.79 - player.height;
   player.velocityX = 0;
   player.velocityY = 0;
   player.grounded = true;
