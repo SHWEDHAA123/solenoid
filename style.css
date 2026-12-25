@@ -510,6 +510,17 @@ a:focus-visible {
   color: #f0c27e;
 }
 
+.interaction-prompt.is-locked {
+  border-color: rgba(240, 173, 85, 0.7);
+  color: #f0c27e;
+}
+
+.interaction-prompt.is-unlocked {
+  border-color: rgba(136, 240, 208, 0.8);
+  color: var(--mint);
+  box-shadow: 0 0 20px rgba(106, 235, 190, 0.2);
+}
+
 .title-screen.is-playing .hero,
 .title-screen.is-playing .right-rail {
   display: none;

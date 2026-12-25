@@ -15,6 +15,7 @@ const activeSector = document.querySelector("#active-sector");
 const exitGameButton = document.querySelector("#exit-game");
 const interactionPrompt = document.querySelector("#interaction-prompt");
 const interactionText = document.querySelector("#interaction-text");
+const missionObjective = document.querySelector("#mission-objective");
 
 const pressedKeys = new Set();
 const player = {
@@ -34,7 +35,20 @@ const solenoids = [
   { id: "MAG-04", ledge: 3, alignment: 0, requiredAlignment: 1, active: false, extension: 0 },
 ];
 
+const pinLocks = [
+  { id: "PIN-01", solenoidId: "MAG-01", x: 0.2, y: 0.34, unlocked: false, glow: 0 },
+  { id: "PIN-02", solenoidId: "MAG-02", x: 0.43, y: 0.31, unlocked: false, glow: 0 },
+  { id: "PIN-03", solenoidId: "MAG-03", x: 0.68, y: 0.35, unlocked: false, glow: 0 },
+  { id: "PIN-04", solenoidId: "MAG-04", x: 0.85, y: 0.4, unlocked: false, glow: 0 },
+];
+
+const exitDoor = {
+  openRequested: false,
+  openProgress: 0,
+};
+
 let nearbySolenoid = null;
+let nearbyExit = false;
 
 const game = {
   width: 0,
@@ -80,6 +94,11 @@ function drawBackground() {
   drawFloor(width, height);
   drawTutorialMarkers(width, height);
   drawSolenoids();
+  if (game.playing) {
+    drawPinLockConduits();
+    drawPinLocks();
+    drawExitDoor();
+  }
   drawForeground(width, height);
   if (game.playing) drawEngineer();
 }
@@ -287,6 +306,137 @@ function drawSolenoidConduits(width, height) {
     context.lineWidth = 2;
     context.stroke();
   });
+  context.restore();
+}
+
+function getPinLockGeometry(pinLock) {
+  const width = 32 * game.scale;
+  const height = 42 * game.scale;
+  const centerX = game.width * pinLock.x;
+  const centerY = game.height * pinLock.y;
+  return { x: centerX - width / 2, y: centerY - height / 2, width, height, centerX, centerY };
+}
+
+function drawPinLockConduits() {
+  context.save();
+  context.lineCap = "round";
+  pinLocks.forEach((pinLock) => {
+    const unit = getPinLockGeometry(pinLock);
+    const solenoid = solenoids.find((item) => item.id === pinLock.solenoidId);
+    const source = getSolenoidGeometry(solenoid);
+    context.beginPath();
+    context.moveTo(source.centerX, source.centerY - source.height / 2);
+    context.lineTo(source.centerX, unit.centerY);
+    context.lineTo(unit.centerX, unit.centerY);
+    context.strokeStyle = "#0a1317";
+    context.lineWidth = 6 * game.scale;
+    context.stroke();
+    context.strokeStyle = pinLock.unlocked
+      ? "rgba(110, 244, 208, 0.9)"
+      : "rgba(194, 139, 73, 0.63)";
+    context.shadowColor = pinLock.unlocked ? "#6ff0cc" : "transparent";
+    context.shadowBlur = pinLock.unlocked ? 12 : 0;
+    context.lineWidth = 1.5 * game.scale;
+    context.stroke();
+  });
+  context.restore();
+}
+
+function drawPinLocks() {
+  pinLocks.forEach((pinLock) => {
+    const unit = getPinLockGeometry(pinLock);
+    const { x, y, width, height } = unit;
+    const scale = game.scale;
+    const color = pinLock.unlocked ? "#78f0cb" : "#c58d4c";
+    const housing = context.createLinearGradient(x, y, x + width, y + height);
+    housing.addColorStop(0, "#607071");
+    housing.addColorStop(0.35, "#263337");
+    housing.addColorStop(1, "#111a1e");
+
+    context.save();
+    context.fillStyle = housing;
+    context.fillRect(x, y, width, height);
+    context.strokeStyle = pinLock.unlocked
+      ? `rgba(120, 240, 203, ${0.55 + pinLock.glow * 0.45})`
+      : "rgba(172, 190, 177, 0.52)";
+    context.lineWidth = 1;
+    context.shadowColor = pinLock.unlocked ? "#6ff0cc" : "transparent";
+    context.shadowBlur = pinLock.unlocked ? 7 + pinLock.glow * 15 : 0;
+    context.strokeRect(x, y, width, height);
+
+    context.fillStyle = "#0b1114";
+    context.fillRect(x + width * 0.2, y + height * 0.14, width * 0.6, height * 0.72);
+    for (let pin = 0; pin < 3; pin += 1) {
+      const pinY = y + height * (0.25 + pin * 0.25);
+      context.fillStyle = pinLock.unlocked ? "#8fffe0" : "#d59e57";
+      context.globalAlpha = pinLock.unlocked ? 0.4 + pinLock.glow * 0.6 : 0.72;
+      context.fillRect(x + width * 0.34, pinY, width * 0.32, height * 0.09);
+    }
+    context.globalAlpha = 1;
+    context.shadowBlur = 0;
+
+    context.fillStyle = pinLock.unlocked ? "#9df5d9" : "#c6d0c6";
+    context.font = `${Math.max(6, 7 * scale)}px 'IBM Plex Mono', monospace`;
+    context.fillText(pinLock.id, x - 3, y - 5);
+    context.fillStyle = pinLock.unlocked ? "#8effd7" : "#f0ad55";
+    context.beginPath();
+    context.arc(x + width / 2, y + height + 4 * scale, 2.2 * scale, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  });
+}
+
+function getExitGeometry() {
+  return {
+    x: game.width * 0.91,
+    y: game.height * 0.51,
+    width: game.width * 0.085,
+    height: game.height * 0.28,
+  };
+}
+
+function drawExitDoor() {
+  const door = getExitGeometry();
+  const panelHeight = door.height * (1 - exitDoor.openProgress);
+  const panelY = door.y - door.height * exitDoor.openProgress;
+
+  context.save();
+  context.fillStyle = "#46575a";
+  context.fillRect(door.x - 5, door.y - 5, door.width + 10, door.height + 5);
+  context.strokeStyle = "#9caa9c";
+  context.strokeRect(door.x - 5, door.y - 5, door.width + 10, door.height + 5);
+  context.fillStyle = "#081014";
+  context.fillRect(door.x, door.y, door.width, door.height);
+  context.fillStyle = "rgba(88, 224, 192, 0.12)";
+  context.fillRect(door.x + door.width * 0.12, door.y + door.height * 0.08, door.width * 0.76, door.height * 0.84);
+
+  if (panelHeight > 1) {
+    const panel = context.createLinearGradient(door.x, panelY, door.x + door.width, panelY + panelHeight);
+    panel.addColorStop(0, "#566568");
+    panel.addColorStop(0.25, "#253337");
+    panel.addColorStop(1, "#111a1e");
+    context.fillStyle = panel;
+    context.fillRect(door.x, panelY, door.width, panelHeight);
+    context.strokeStyle = "#8c9990";
+    context.lineWidth = 1;
+    context.strokeRect(door.x, panelY, door.width, panelHeight);
+
+    for (let pin = 0; pin < pinLocks.length; pin += 1) {
+      const pinLock = pinLocks[pin];
+      const pinY = panelY + panelHeight * (0.19 + pin * 0.15);
+      context.fillStyle = pinLock.unlocked ? "#7df1cd" : "#d49a4d";
+      context.shadowColor = pinLock.unlocked ? "#68ecca" : "transparent";
+      context.shadowBlur = pinLock.unlocked ? 9 : 0;
+      context.fillRect(door.x + door.width * 0.32, pinY, door.width * 0.36, Math.max(2, 3 * game.scale));
+    }
+    context.shadowBlur = 0;
+    context.fillStyle = "#d3d8c8";
+    context.fillRect(door.x + door.width * 0.75, panelY + panelHeight * 0.52, 2 * game.scale, 15 * game.scale);
+  }
+
+  context.fillStyle = exitDoor.openProgress >= 0.95 ? "#86ffe0" : "#e8ae60";
+  context.font = `${Math.max(6, 7 * game.scale)}px 'IBM Plex Mono', monospace`;
+  context.fillText(exitDoor.openProgress >= 0.95 ? "EXIT OPEN" : "EXIT SEALED", door.x - 12, door.y - 12);
   context.restore();
 }
 
@@ -610,6 +760,32 @@ function resolveHorizontalCollision(previousX) {
       player.velocityX = 0;
     }
   });
+
+  if (exitDoor.openProgress < 0.98) {
+    const door = getExitGeometry();
+    const previousRightEdge = previousX + player.width;
+    const currentRightEdge = player.x + player.width;
+    const overlapsDoor =
+      player.y + player.height > door.y &&
+      player.y < door.y + door.height;
+    if (
+      overlapsDoor &&
+      player.velocityX > 0 &&
+      previousRightEdge <= door.x &&
+      currentRightEdge > door.x
+    ) {
+      player.x = door.x - player.width;
+      player.velocityX = 0;
+    } else if (
+      overlapsDoor &&
+      player.velocityX < 0 &&
+      previousX >= door.x + door.width &&
+      player.x < door.x + door.width
+    ) {
+      player.x = door.x + door.width;
+      player.velocityX = 0;
+    }
+  }
 }
 
 function resolveVerticalCollision(previousY, previousBottom) {
@@ -643,19 +819,37 @@ function updateSolenoids(deltaTime) {
     const targetExtension = solenoid.active ? 1 : 0;
     solenoid.extension += (targetExtension - solenoid.extension) * Math.min(1, deltaTime * 6);
   });
+
+  pinLocks.forEach((pinLock) => {
+    const solenoid = solenoids.find((item) => item.id === pinLock.solenoidId);
+    if (solenoid.active) pinLock.unlocked = true;
+    const targetGlow = pinLock.unlocked ? 1 : 0;
+    pinLock.glow += (targetGlow - pinLock.glow) * Math.min(1, deltaTime * 3);
+  });
+
+  const unlockedCount = pinLocks.filter((pinLock) => pinLock.unlocked).length;
+  missionObjective.textContent =
+    unlockedCount === pinLocks.length
+      ? "ALL PIN-LOCKS RELEASED  /  REACH EXIT"
+      : `PIN-LOCKS  ${unlockedCount}/${pinLocks.length} RELEASED`;
+  if (exitDoor.openRequested) {
+    exitDoor.openProgress = Math.min(1, exitDoor.openProgress + deltaTime * 0.8);
+  }
 }
 
 function updateNearbySolenoid() {
   if (!game.playing) {
     nearbySolenoid = null;
+    nearbyExit = false;
     interactionPrompt.hidden = true;
     return;
   }
 
   const playerCenterX = player.x + player.width / 2;
   const playerCenterY = player.y + player.height / 2;
-  const interactionRange = 82 * game.scale;
+  const interactionRange = 105 * game.scale;
   let closest = null;
+  let closestIsExit = false;
   let closestDistance = interactionRange;
 
   solenoids.forEach((solenoid) => {
@@ -667,13 +861,39 @@ function updateNearbySolenoid() {
     }
   });
 
+  if (exitDoor.openProgress < 0.98 && !exitDoor.openRequested) {
+    const door = getExitGeometry();
+    const distance = Math.hypot(
+      door.x + door.width / 2 - playerCenterX,
+      door.y + door.height / 2 - playerCenterY,
+    );
+    if (distance < closestDistance) {
+      closest = null;
+      closestIsExit = true;
+      closestDistance = distance;
+    }
+  }
+
   nearbySolenoid = closest;
-  interactionPrompt.hidden = !nearbySolenoid;
+  nearbyExit = closestIsExit;
+  interactionPrompt.hidden = !nearbySolenoid && !nearbyExit;
+  interactionPrompt.classList.remove("is-aligned", "is-active", "is-locked", "is-unlocked");
   interactionPrompt.classList.toggle(
     "is-aligned",
     Boolean(nearbySolenoid && nearbySolenoid.alignment === nearbySolenoid.requiredAlignment),
   );
   interactionPrompt.classList.toggle("is-active", Boolean(nearbySolenoid && nearbySolenoid.active));
+
+  if (nearbyExit) {
+    const unlockedCount = pinLocks.filter((pinLock) => pinLock.unlocked).length;
+    const allUnlocked = unlockedCount === pinLocks.length;
+    interactionPrompt.classList.toggle("is-locked", !allUnlocked);
+    interactionPrompt.classList.toggle("is-unlocked", allUnlocked);
+    interactionText.textContent = allUnlocked
+      ? "E  //  OPEN EXIT"
+      : `EXIT SEALED  //  ${unlockedCount}/${pinLocks.length} PIN-LOCKS`;
+    return;
+  }
 
   if (!nearbySolenoid) return;
   if (nearbySolenoid.active) {
@@ -686,6 +906,17 @@ function updateNearbySolenoid() {
 }
 
 function interactWithSolenoid() {
+  if (nearbyExit) {
+    const allUnlocked = pinLocks.every((pinLock) => pinLock.unlocked);
+    if (allUnlocked) {
+      exitDoor.openRequested = true;
+      updateNearbySolenoid();
+    } else {
+      updateNearbySolenoid();
+    }
+    return;
+  }
+
   if (!nearbySolenoid) return;
 
   if (nearbySolenoid.active) {
@@ -778,6 +1009,12 @@ function startGame() {
     solenoid.active = false;
     solenoid.extension = 0;
   });
+  pinLocks.forEach((pinLock) => {
+    pinLock.unlocked = false;
+    pinLock.glow = 0;
+  });
+  exitDoor.openRequested = false;
+  exitDoor.openProgress = 0;
   player.x = game.width * 0.075;
   player.y = game.height * 0.79 - player.height;
   player.velocityX = 0;
@@ -795,6 +1032,7 @@ function exitGame() {
   pressedKeys.clear();
   interactionPrompt.hidden = true;
   nearbySolenoid = null;
+  nearbyExit = false;
   gameHud.hidden = true;
   titleScreen.classList.remove("is-playing");
   playButton.focus();
