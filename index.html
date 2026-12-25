@@ -87,6 +87,30 @@
         </div>
         <button class="game-hud__exit" id="exit-game" type="button">ABORT MISSION <span>↗</span></button>
       </section>
+      <section class="sequence-panel" id="sequence-panel" aria-label="Solenoid activation sequence" hidden>
+        <div class="sequence-panel__heading">
+          <span>POWER-UP SEQUENCE</span>
+          <span>SYNC TO PULSE</span>
+        </div>
+        <div class="sequence-order" aria-label="Activate solenoids in this order">
+          <span data-sequence-id="MAG-01"><i>01</i> MAG-01</span>
+          <b>›</b>
+          <span data-sequence-id="MAG-02"><i>02</i> MAG-02</span>
+          <b>›</b>
+          <span data-sequence-id="MAG-03"><i>03</i> MAG-03</span>
+          <b>›</b>
+          <span data-sequence-id="MAG-04"><i>04</i> MAG-04</span>
+        </div>
+        <div class="timing-meter" id="timing-meter" role="img" aria-label="Timing pulse. Activate when the pulse enters the green zone.">
+          <span class="timing-meter__window"></span>
+          <span class="timing-meter__marker" id="timing-marker"></span>
+        </div>
+        <div class="sequence-panel__status">
+          <span>PRESS E IN THE GREEN WINDOW</span>
+          <strong id="combo-count">COMBO ×0</strong>
+        </div>
+        <p class="sequence-feedback" id="sequence-feedback" role="status" aria-live="polite"></p>
+      </section>
       <div class="interaction-prompt" id="interaction-prompt" role="status" aria-live="polite" hidden>
         <kbd>E</kbd>
         <span id="interaction-text">ALIGN SOLENOID</span>

@@ -16,6 +16,12 @@ const exitGameButton = document.querySelector("#exit-game");
 const interactionPrompt = document.querySelector("#interaction-prompt");
 const interactionText = document.querySelector("#interaction-text");
 const missionObjective = document.querySelector("#mission-objective");
+const sequencePanel = document.querySelector("#sequence-panel");
+const sequenceItems = Array.from(document.querySelectorAll("[data-sequence-id]"));
+const timingMeter = document.querySelector("#timing-meter");
+const timingMarker = document.querySelector("#timing-marker");
+const comboCount = document.querySelector("#combo-count");
+const sequenceFeedback = document.querySelector("#sequence-feedback");
 
 const pressedKeys = new Set();
 const player = {
@@ -49,6 +55,15 @@ const exitDoor = {
 
 let nearbySolenoid = null;
 let nearbyExit = false;
+
+const activationSequence = {
+  order: ["MAG-01", "MAG-02", "MAG-03", "MAG-04"],
+  index: 0,
+  period: 2.2,
+  elapsed: 0,
+  combo: 0,
+  feedbackTime: 0,
+};
 
 const game = {
   width: 0,
@@ -695,6 +710,7 @@ function update(deltaTime) {
   game.elapsed += deltaTime;
   if (!game.playing) return;
 
+  updateRhythm(deltaTime);
   const movingLeft = pressedKeys.has("ArrowLeft") || pressedKeys.has("a");
   const movingRight = pressedKeys.has("ArrowRight") || pressedKeys.has("d");
   const direction = Number(movingRight) - Number(movingLeft);
@@ -814,6 +830,46 @@ function resolveVerticalCollision(previousY, previousBottom) {
   });
 }
 
+function updateRhythm(deltaTime) {
+  activationSequence.elapsed = (activationSequence.elapsed + deltaTime) % activationSequence.period;
+  const progress = activationSequence.elapsed / activationSequence.period;
+  timingMarker.style.left = `${progress * 100}%`;
+
+  if (activationSequence.feedbackTime > 0) {
+    activationSequence.feedbackTime -= deltaTime;
+    if (activationSequence.feedbackTime <= 0) {
+      sequenceFeedback.textContent = "";
+      sequenceFeedback.classList.remove("is-error");
+      timingMeter.classList.remove("is-hit", "is-miss");
+    }
+  }
+}
+
+function updateSequenceDisplay() {
+  sequenceItems.forEach((item, index) => {
+    const isComplete = index < activationSequence.index;
+    const isCurrent = index === activationSequence.index && activationSequence.index < activationSequence.order.length;
+    item.classList.toggle("is-complete", isComplete);
+    item.classList.toggle("is-current", isCurrent);
+  });
+  comboCount.textContent = `COMBO ×${activationSequence.combo}`;
+  comboCount.classList.toggle("is-combo", activationSequence.combo > 1);
+}
+
+function setSequenceFeedback(message, result) {
+  sequenceFeedback.textContent = message;
+  sequenceFeedback.classList.toggle("is-error", result === "miss");
+  timingMeter.classList.remove("is-hit", "is-miss");
+  if (result === "hit") timingMeter.classList.add("is-hit");
+  if (result === "miss") timingMeter.classList.add("is-miss");
+  activationSequence.feedbackTime = 1.1;
+}
+
+function isOnBeat() {
+  const progress = activationSequence.elapsed / activationSequence.period;
+  return progress >= 0.41 && progress <= 0.59;
+}
+
 function updateSolenoids(deltaTime) {
   solenoids.forEach((solenoid) => {
     const targetExtension = solenoid.active ? 1 : 0;
@@ -853,6 +909,7 @@ function updateNearbySolenoid() {
   let closestDistance = interactionRange;
 
   solenoids.forEach((solenoid) => {
+    if (solenoid.active) return;
     const unit = getSolenoidGeometry(solenoid);
     const distance = Math.hypot(unit.centerX - playerCenterX, unit.centerY - playerCenterY);
     if (distance < closestDistance) {
@@ -910,8 +967,12 @@ function interactWithSolenoid() {
     const allUnlocked = pinLocks.every((pinLock) => pinLock.unlocked);
     if (allUnlocked) {
       exitDoor.openRequested = true;
+      setSequenceFeedback("EXIT RELEASED // DESCEND", "hit");
       updateNearbySolenoid();
     } else {
+      setSequenceFeedback(`EXIT SEALED // RELEASE ${pinLocks.length - pinLocks.filter((pinLock) => pinLock.unlocked).length} MORE LOCKS`, "miss");
+      activationSequence.combo = 0;
+      updateSequenceDisplay();
       updateNearbySolenoid();
     }
     return;
@@ -920,11 +981,43 @@ function interactWithSolenoid() {
   if (!nearbySolenoid) return;
 
   if (nearbySolenoid.active) {
-    nearbySolenoid.active = false;
+    setSequenceFeedback(`${nearbySolenoid.id} IS ALREADY ENERGIZED`, "info");
+    return;
   } else if (nearbySolenoid.alignment !== nearbySolenoid.requiredAlignment) {
     nearbySolenoid.alignment = (nearbySolenoid.alignment + 1) % 4;
+    if (nearbySolenoid.alignment === nearbySolenoid.requiredAlignment) {
+      setSequenceFeedback(`${nearbySolenoid.id} ALIGNED // NOW HIT THE BEAT`, "info");
+    } else {
+      setSequenceFeedback(`ALIGNMENT ${nearbySolenoid.alignment + 1}/4 // FOLLOW THE MARKER`, "info");
+    }
+    updateNearbySolenoid();
+    return;
+  }
+
+  const expectedSolenoid = activationSequence.order[activationSequence.index];
+  if (nearbySolenoid.id !== expectedSolenoid) {
+    activationSequence.combo = 0;
+    setSequenceFeedback(`OUT OF ORDER // ACTIVATE ${expectedSolenoid} NEXT`, "miss");
+    updateSequenceDisplay();
+    return;
+  }
+
+  if (!isOnBeat()) {
+    activationSequence.combo = 0;
+    setSequenceFeedback("MISSED THE BEAT // WAIT FOR THE GREEN WINDOW", "miss");
+    updateSequenceDisplay();
+    return;
   } else {
     nearbySolenoid.active = true;
+    activationSequence.index += 1;
+    activationSequence.combo += 1;
+    setSequenceFeedback(
+      activationSequence.index === activationSequence.order.length
+        ? `SEQUENCE COMPLETE // ${nearbySolenoid.id} ENGAGED`
+        : `ON BEAT // ${nearbySolenoid.id} ENGAGED`,
+      "hit",
+    );
+    updateSequenceDisplay();
   }
   updateNearbySolenoid();
 }
@@ -1015,6 +1108,15 @@ function startGame() {
   });
   exitDoor.openRequested = false;
   exitDoor.openProgress = 0;
+  activationSequence.index = 0;
+  activationSequence.elapsed = 0;
+  activationSequence.combo = 0;
+  activationSequence.feedbackTime = 0;
+  sequenceFeedback.textContent = "";
+  sequenceFeedback.classList.remove("is-error");
+  timingMeter.classList.remove("is-hit", "is-miss");
+  sequencePanel.hidden = false;
+  updateSequenceDisplay();
   player.x = game.width * 0.075;
   player.y = game.height * 0.79 - player.height;
   player.velocityX = 0;
@@ -1031,6 +1133,7 @@ function exitGame() {
   game.playing = false;
   pressedKeys.clear();
   interactionPrompt.hidden = true;
+  sequencePanel.hidden = true;
   nearbySolenoid = null;
   nearbyExit = false;
   gameHud.hidden = true;
