@@ -786,9 +786,7 @@ function updateShadowStatus() {
     return;
   }
   shadowStatus.hidden = false;
-  const elapsed = shadowHistory.length
-    ? game.elapsed - shadowHistory[0].time
-    : 0;
+  const elapsed = game.elapsed - shadowStartTime;
   shadowStatus.textContent = elapsed < shadowDelay
     ? `SHADOW ECHO ${(shadowDelay - elapsed).toFixed(1)}s`
     : "SHADOW ACTIVE // 3s TRACE";
