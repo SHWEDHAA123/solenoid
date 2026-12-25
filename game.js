@@ -22,6 +22,11 @@ const timingMeter = document.querySelector("#timing-meter");
 const timingMarker = document.querySelector("#timing-marker");
 const comboCount = document.querySelector("#combo-count");
 const sequenceFeedback = document.querySelector("#sequence-feedback");
+const tutorialGuide = document.querySelector("#tutorial-guide");
+const tutorialProgress = document.querySelector("#tutorial-progress");
+const tutorialCount = document.querySelector("#tutorial-count");
+const tutorialTitle = document.querySelector("#tutorial-title");
+const tutorialCopy = document.querySelector("#tutorial-copy");
 
 const pressedKeys = new Set();
 const player = {
@@ -64,6 +69,39 @@ const activationSequence = {
   combo: 0,
   feedbackTime: 0,
 };
+
+const tutorialSteps = [
+  {
+    title: "Get moving",
+    copy: "Move right with A/D or the arrow keys to reach the entry marker.",
+  },
+  {
+    title: "Make the jump",
+    copy: "Press SPACE to jump. Land on the first marked metal platform.",
+  },
+  {
+    title: "Align MAG-01",
+    copy: "Get close to MAG-01, then press E until its pointer meets the amber alignment mark.",
+  },
+  {
+    title: "Catch the beat",
+    copy: "With MAG-01 aligned, press E while the moving pulse is inside the green timing window.",
+  },
+  {
+    title: "Release a pin-lock",
+    copy: "MAG-01's plunger is active. Watch PIN-01 glow green as it unlocks automatically.",
+  },
+  {
+    title: "Follow the sequence",
+    copy: "Align each next solenoid, then time E in the green window. Follow the order shown above.",
+  },
+  {
+    title: "Open the exit",
+    copy: "When all four pin-locks glow green, reach the sealed exit and press E.",
+  },
+];
+
+let tutorialStep = 0;
 
 const game = {
   width: 0,
@@ -732,6 +770,7 @@ function update(deltaTime) {
   resolveVerticalCollision(previousY, previousBottom);
   updateSolenoids(deltaTime);
   updateNearbySolenoid();
+  updateTutorial();
 }
 
 function render() {
@@ -854,6 +893,29 @@ function updateSequenceDisplay() {
   });
   comboCount.textContent = `COMBO ×${activationSequence.combo}`;
   comboCount.classList.toggle("is-combo", activationSequence.combo > 1);
+}
+
+function setTutorialStep(step) {
+  tutorialStep = step;
+  const complete = step >= tutorialSteps.length;
+  tutorialCount.textContent = complete ? "TRAINING COMPLETE" : `STEP ${String(step + 1).padStart(2, "0")} / ${String(tutorialSteps.length).padStart(2, "0")}`;
+  tutorialTitle.textContent = complete ? "Training complete" : tutorialSteps[step].title;
+  tutorialCopy.textContent = complete
+    ? "The exit is open. Training complete."
+    : tutorialSteps[step].copy;
+  tutorialProgress.style.width = `${Math.min(100, (step / tutorialSteps.length) * 100)}%`;
+}
+
+function updateTutorial() {
+  if (tutorialStep === 0 && player.x > game.width * 0.18) {
+    setTutorialStep(1);
+  } else if (tutorialStep === 4 && pinLocks[0].glow >= 0.72) {
+    setTutorialStep(5);
+  } else if (tutorialStep === 5 && activationSequence.index === activationSequence.order.length) {
+    setTutorialStep(6);
+  } else if (tutorialStep === 6 && exitDoor.openProgress >= 1) {
+    setTutorialStep(7);
+  }
 }
 
 function setSequenceFeedback(message, result) {
@@ -987,6 +1049,7 @@ function interactWithSolenoid() {
     nearbySolenoid.alignment = (nearbySolenoid.alignment + 1) % 4;
     if (nearbySolenoid.alignment === nearbySolenoid.requiredAlignment) {
       setSequenceFeedback(`${nearbySolenoid.id} ALIGNED // NOW HIT THE BEAT`, "info");
+      if (nearbySolenoid.id === "MAG-01" && tutorialStep === 2) setTutorialStep(3);
     } else {
       setSequenceFeedback(`ALIGNMENT ${nearbySolenoid.alignment + 1}/4 // FOLLOW THE MARKER`, "info");
     }
@@ -1011,6 +1074,7 @@ function interactWithSolenoid() {
     nearbySolenoid.active = true;
     activationSequence.index += 1;
     activationSequence.combo += 1;
+    if (nearbySolenoid.id === "MAG-01" && tutorialStep === 3) setTutorialStep(4);
     setSequenceFeedback(
       activationSequence.index === activationSequence.order.length
         ? `SEQUENCE COMPLETE // ${nearbySolenoid.id} ENGAGED`
@@ -1116,6 +1180,8 @@ function startGame() {
   sequenceFeedback.classList.remove("is-error");
   timingMeter.classList.remove("is-hit", "is-miss");
   sequencePanel.hidden = false;
+  tutorialGuide.hidden = false;
+  setTutorialStep(0);
   updateSequenceDisplay();
   player.x = game.width * 0.075;
   player.y = game.height * 0.79 - player.height;
@@ -1137,6 +1203,7 @@ function exitGame() {
   nearbySolenoid = null;
   nearbyExit = false;
   gameHud.hidden = true;
+  tutorialGuide.hidden = true;
   titleScreen.classList.remove("is-playing");
   playButton.focus();
 }
@@ -1152,6 +1219,7 @@ function handleKeyDown(event) {
   if (event.code === "Space" && player.grounded && !event.repeat) {
     player.velocityY = -590 * game.scale;
     player.grounded = false;
+    if (tutorialStep === 1) setTutorialStep(2);
   }
 }
 

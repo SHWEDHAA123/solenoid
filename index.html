@@ -111,6 +111,16 @@
         </div>
         <p class="sequence-feedback" id="sequence-feedback" role="status" aria-live="polite"></p>
       </section>
+      <aside class="tutorial-guide" id="tutorial-guide" aria-label="Level 1 tutorial" hidden>
+        <div class="tutorial-guide__heading">
+          <span>LEVEL 01 // FIELD TRAINING</span>
+          <strong>SAFE BAY · NO HAZARDS</strong>
+        </div>
+        <div class="tutorial-guide__progress"><span id="tutorial-progress"></span></div>
+        <p class="tutorial-guide__count" id="tutorial-count">STEP 01 / 07</p>
+        <h2 id="tutorial-title">Get moving</h2>
+        <p class="tutorial-guide__copy" id="tutorial-copy">Move right with A/D or the arrow keys to reach the entry marker.</p>
+      </aside>
       <div class="interaction-prompt" id="interaction-prompt" role="status" aria-live="polite" hidden>
         <kbd>E</kbd>
         <span id="interaction-text">ALIGN SOLENOID</span>
@@ -154,7 +164,7 @@
             <div><span class="keycap keycap--wide">SPACE</span><strong>Jump across live gaps</strong></div>
             <div><span class="keycap">E</span><strong>Align and activate solenoids</strong></div>
           </div>
-          <p class="manual__warning"><span>!</span> Avoid exposed plasma conduits and energized machinery.</p>
+          <p class="manual__warning"><span>i</span> Training bay is isolated. Conduits are visual-only; there are no voltage hazards.</p>
           <button class="manual__ack" id="manual-ack" type="button">ACKNOWLEDGED <span>→</span></button>
         </div>
       </section>

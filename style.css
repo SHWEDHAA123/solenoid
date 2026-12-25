@@ -617,6 +617,78 @@ a:focus-visible {
   color: #f18a7a;
 }
 
+.tutorial-guide {
+  position: absolute;
+  z-index: 3;
+  top: clamp(178px, 26vh, 238px);
+  left: clamp(24px, 5vw, 76px);
+  width: min(270px, calc(100vw - 48px));
+  padding: 13px 15px 14px;
+  border: 1px solid rgba(136, 240, 208, 0.3);
+  border-left: 2px solid var(--mint);
+  background: rgba(8, 17, 20, 0.86);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(8px);
+}
+
+.tutorial-guide[hidden] {
+  display: none;
+}
+
+.tutorial-guide__heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #9db1a7;
+  font-size: 6px;
+  letter-spacing: 0.09em;
+}
+
+.tutorial-guide__heading strong {
+  color: var(--mint);
+  font-size: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tutorial-guide__progress {
+  height: 2px;
+  margin: 11px 0 9px;
+  background: rgba(149, 179, 164, 0.2);
+}
+
+.tutorial-guide__progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--mint);
+  box-shadow: 0 0 8px var(--mint);
+  transition: width 250ms ease;
+}
+
+.tutorial-guide__count {
+  margin: 0 0 3px;
+  color: #87cdb1;
+  font-size: 7px;
+  letter-spacing: 0.13em;
+}
+
+.tutorial-guide h2 {
+  margin: 0;
+  color: #e4eee6;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.tutorial-guide__copy {
+  margin: 4px 0 0;
+  color: #a7b8ae;
+  font-size: 8px;
+  line-height: 1.65;
+}
+
 .interaction-prompt {
   position: absolute;
   z-index: 3;
@@ -1024,6 +1096,19 @@ a:focus-visible {
 
   .sequence-order span {
     font-size: 7px;
+  }
+
+  .tutorial-guide {
+    top: auto;
+    right: 18px;
+    bottom: 116px;
+    left: 18px;
+    width: auto;
+    padding: 10px 12px;
+  }
+
+  .tutorial-guide h2 {
+    font-size: 20px;
   }
 
   .bottombar__edition {
