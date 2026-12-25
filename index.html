@@ -93,13 +93,17 @@
           <span>SYNC TO PULSE</span>
         </div>
         <div class="sequence-order" aria-label="Activate solenoids in this order">
-          <span data-sequence-id="MAG-01"><i>01</i> MAG-01</span>
-          <b>›</b>
-          <span data-sequence-id="MAG-02"><i>02</i> MAG-02</span>
-          <b>›</b>
-          <span data-sequence-id="MAG-03"><i>03</i> MAG-03</span>
-          <b>›</b>
-          <span data-sequence-id="MAG-04"><i>04</i> MAG-04</span>
+          <span data-sequence-id="MAG-01"><i>01</i><b>MAG-01</b></span>
+          <b data-sequence-separator>›</b>
+          <span data-sequence-id="MAG-02"><i>02</i><b>MAG-02</b></span>
+          <b data-sequence-separator>›</b>
+          <span data-sequence-id="MAG-03"><i>03</i><b>MAG-03</b></span>
+          <b data-sequence-separator>›</b>
+          <span data-sequence-id="MAG-04"><i>04</i><b>MAG-04</b></span>
+          <b data-sequence-separator>›</b>
+          <span data-sequence-id="MAG-05"><i>05</i><b>MAG-05</b></span>
+          <b data-sequence-separator>›</b>
+          <span data-sequence-id="MAG-06"><i>06</i><b>MAG-06</b></span>
         </div>
         <div class="timing-meter" id="timing-meter" role="img" aria-label="Timing pulse. Activate when the pulse enters the green zone.">
           <span class="timing-meter__window"></span>
@@ -171,7 +175,7 @@
 
       <section class="completion-screen" id="completion-screen" role="dialog" aria-modal="true" aria-labelledby="completion-title" hidden>
         <div class="completion-panel">
-          <p class="eyebrow">G1343 // FIELD REPORT // SECTOR 01</p>
+          <p class="eyebrow" id="completion-kicker">G1343 // FIELD REPORT // SECTOR 01</p>
           <span class="completion-panel__stamp">GRID RESTORED</span>
           <h2 id="completion-title">LEVEL<br /><span>COMPLETE</span></h2>
           <p class="completion-panel__message">All pin-locks released. The substation is back online.</p>
@@ -183,7 +187,7 @@
           <p class="completion-panel__saved" id="completion-saved">LEVEL 01 COMPLETE · SAVED FOR THIS SESSION</p>
           <div class="completion-actions">
             <button class="play-button" id="continue-level-button" type="button">
-              <span>CONTINUE TO LEVEL 2</span>
+              <span id="continue-level-label">CONTINUE TO LEVEL 2</span>
               <span class="play-button__arrow" aria-hidden="true">↗</span>
             </button>
             <button class="restart-button" id="restart-button" type="button">RESTART LEVEL <span>↻</span></button>

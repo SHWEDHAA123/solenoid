@@ -18,6 +18,7 @@ const interactionText = document.querySelector("#interaction-text");
 const missionObjective = document.querySelector("#mission-objective");
 const sequencePanel = document.querySelector("#sequence-panel");
 const sequenceItems = Array.from(document.querySelectorAll("[data-sequence-id]"));
+const sequenceSeparators = Array.from(document.querySelectorAll("[data-sequence-separator]"));
 const timingMeter = document.querySelector("#timing-meter");
 const timingMarker = document.querySelector("#timing-marker");
 const comboCount = document.querySelector("#combo-count");
@@ -28,12 +29,14 @@ const tutorialCount = document.querySelector("#tutorial-count");
 const tutorialTitle = document.querySelector("#tutorial-title");
 const tutorialCopy = document.querySelector("#tutorial-copy");
 const completionScreen = document.querySelector("#completion-screen");
+const completionKicker = document.querySelector("#completion-kicker");
 const completionTitle = document.querySelector("#completion-title");
 const completionMessage = document.querySelector(".completion-panel__message");
 const completionSaved = document.querySelector("#completion-saved");
 const performanceScore = document.querySelector("#performance-score");
 const performanceRank = document.querySelector("#performance-rank");
 const continueLevelButton = document.querySelector("#continue-level-button");
+const continueLevelLabel = document.querySelector("#continue-level-label");
 const restartButton = document.querySelector("#restart-button");
 const levelOneStorageKey = "g1343.conduit-solenoid.level01-complete";
 let levelOneComplete = sessionStorage.getItem(levelOneStorageKey) === "true";
@@ -50,21 +53,70 @@ const player = {
   velocityX: 0,
   velocityY: 0,
   grounded: false,
+  groundedPlatformId: null,
 };
 
-const solenoids = [
-  { id: "MAG-01", ledge: 0, alignment: 0, requiredAlignment: 1, active: false, extension: 0 },
-  { id: "MAG-02", ledge: 1, alignment: 0, requiredAlignment: 2, active: false, extension: 0 },
-  { id: "MAG-03", ledge: 2, alignment: 0, requiredAlignment: 3, active: false, extension: 0 },
-  { id: "MAG-04", ledge: 3, alignment: 0, requiredAlignment: 1, active: false, extension: 0 },
-];
+const levelConfigs = {
+  "01": {
+    floorY: 0.79,
+    rhythmPeriod: 2.2,
+    timingWindow: [0.41, 0.59],
+    platforms: [
+      { x: 0.23, y: 0.69, width: 0.16 },
+      { x: 0.44, y: 0.58, width: 0.17 },
+      { x: 0.68, y: 0.68, width: 0.14 },
+      { x: 0.84, y: 0.56, width: 0.12 },
+    ],
+    solenoids: [
+      { id: "MAG-01", ledge: 0, requiredAlignment: 1 },
+      { id: "MAG-02", ledge: 1, requiredAlignment: 2 },
+      { id: "MAG-03", ledge: 2, requiredAlignment: 3 },
+      { id: "MAG-04", ledge: 3, requiredAlignment: 1 },
+    ],
+    pinLocks: [
+      { id: "PIN-01", solenoidId: "MAG-01", x: 0.2, y: 0.34 },
+      { id: "PIN-02", solenoidId: "MAG-02", x: 0.43, y: 0.31 },
+      { id: "PIN-03", solenoidId: "MAG-03", x: 0.68, y: 0.35 },
+      { id: "PIN-04", solenoidId: "MAG-04", x: 0.85, y: 0.4 },
+    ],
+    exit: { x: 0.91, y: 0.51, width: 0.085 },
+  },
+  "02": {
+    floorY: 0.82,
+    rhythmPeriod: 1.65,
+    timingWindow: [0.43, 0.57],
+    platforms: [
+      { x: 0.12, y: 0.69, width: 0.14 },
+      { x: 0.32, y: 0.6, width: 0.13, motion: { axis: "x", range: 0.065, speed: 1.45 } },
+      { x: 0.5, y: 0.5, width: 0.13 },
+      { x: 0.68, y: 0.61, width: 0.13, motion: { axis: "y", range: 0.065, speed: 1.8 } },
+      { x: 0.81, y: 0.5, width: 0.12 },
+      { x: 0.73, y: 0.69, width: 0.14 },
+    ],
+    solenoids: [
+      { id: "MAG-01", ledge: 0, requiredAlignment: 1 },
+      { id: "MAG-02", ledge: 1, requiredAlignment: 3 },
+      { id: "MAG-03", ledge: 2, requiredAlignment: 2 },
+      { id: "MAG-04", ledge: 3, requiredAlignment: 0 },
+      { id: "MAG-05", ledge: 4, requiredAlignment: 2 },
+      { id: "MAG-06", ledge: 5, requiredAlignment: 1 },
+    ],
+    pinLocks: [
+      { id: "PIN-01", solenoidId: "MAG-01", x: 0.14, y: 0.29 },
+      { id: "PIN-02", solenoidId: "MAG-02", x: 0.33, y: 0.39 },
+      { id: "PIN-03", solenoidId: "MAG-03", x: 0.51, y: 0.26 },
+      { id: "PIN-04", solenoidId: "MAG-04", x: 0.68, y: 0.38 },
+      { id: "PIN-05", solenoidId: "MAG-05", x: 0.82, y: 0.28 },
+      { id: "PIN-06", solenoidId: "MAG-06", x: 0.88, y: 0.41 },
+    ],
+    exit: { x: 0.93, y: 0.54, width: 0.06 },
+  },
+};
 
-const pinLocks = [
-  { id: "PIN-01", solenoidId: "MAG-01", x: 0.2, y: 0.34, unlocked: false, glow: 0 },
-  { id: "PIN-02", solenoidId: "MAG-02", x: 0.43, y: 0.31, unlocked: false, glow: 0 },
-  { id: "PIN-03", solenoidId: "MAG-03", x: 0.68, y: 0.35, unlocked: false, glow: 0 },
-  { id: "PIN-04", solenoidId: "MAG-04", x: 0.85, y: 0.4, unlocked: false, glow: 0 },
-];
+let currentLevelId = "01";
+let solenoids = [];
+let pinLocks = [];
+let movingPlatforms = [];
 
 const particles = [];
 const maxParticles = 72;
@@ -78,9 +130,10 @@ let nearbySolenoid = null;
 let nearbyExit = false;
 
 const activationSequence = {
-  order: ["MAG-01", "MAG-02", "MAG-03", "MAG-04"],
+  order: [],
   index: 0,
   period: 2.2,
+  timingWindow: [0.41, 0.59],
   elapsed: 0,
   combo: 0,
   feedbackTime: 0,
@@ -151,14 +204,92 @@ function resizeCanvas() {
   canvas.width = Math.round(game.width * game.pixelRatio);
   canvas.height = Math.round(game.height * game.pixelRatio);
   context.setTransform(game.pixelRatio, 0, 0, game.pixelRatio, 0, 0);
+  syncMovingPlatforms();
+}
+
+function getLevelConfig() {
+  return levelConfigs[currentLevelId];
+}
+
+function loadLevel(levelId) {
+  if (!Object.prototype.hasOwnProperty.call(levelConfigs, levelId)) {
+    throw new RangeError(`Unknown level: ${levelId}`);
+  }
+  currentLevelId = levelId;
+  const config = getLevelConfig();
+  solenoids = config.solenoids.map((solenoid) => ({
+    ...solenoid,
+    alignment: 0,
+    active: false,
+    extension: 0,
+  }));
+  pinLocks = config.pinLocks.map((pinLock) => ({
+    ...pinLock,
+    unlocked: false,
+    glow: 0,
+  }));
+  movingPlatforms = config.platforms
+    .map((platform, ledge) => {
+      if (!platform.motion) return null;
+      return {
+        ledge,
+        axis: platform.motion.axis,
+        range: platform.motion.range,
+        speed: platform.motion.speed,
+        phase: ledge * 0.85,
+        baseX: platform.x,
+        baseY: platform.y,
+        x: 0,
+        y: 0,
+        previousX: 0,
+        previousY: 0,
+      };
+    })
+    .filter(Boolean);
+  activationSequence.order = solenoids.map((solenoid) => solenoid.id);
+  activationSequence.period = config.rhythmPeriod;
+  activationSequence.timingWindow = config.timingWindow;
+  activationSequence.index = 0;
+  timingMeter.classList.toggle("is-high-pressure", levelId === "02");
+  syncMovingPlatforms();
+}
+
+function syncMovingPlatforms() {
+  movingPlatforms.forEach((platform) => {
+    const offset = Math.sin(platform.phase) * platform.range;
+    platform.x = game.width * (platform.baseX + (platform.axis === "x" ? offset : 0));
+    platform.y = game.height * (platform.baseY + (platform.axis === "y" ? offset : 0));
+    platform.previousX = platform.x;
+    platform.previousY = platform.y;
+  });
+}
+
+function updateMovingPlatforms(deltaTime) {
+  movingPlatforms.forEach((platform) => {
+    platform.previousX = platform.x;
+    platform.previousY = platform.y;
+    platform.phase += platform.speed * deltaTime;
+    const offset = Math.sin(platform.phase) * platform.range;
+    platform.x = game.width * (platform.baseX + (platform.axis === "x" ? offset : 0));
+    platform.y = game.height * (platform.baseY + (platform.axis === "y" ? offset : 0));
+  });
+}
+
+function carryPlayerOnMovingPlatform() {
+  if (!player.grounded || !player.groundedPlatformId) return;
+  const platform = movingPlatforms.find((item) => `ledge-${item.ledge}` === player.groundedPlatformId);
+  if (!platform) return;
+  player.x += platform.x - platform.previousX;
+  player.y += platform.y - platform.previousY;
 }
 
 function drawBackground() {
   const { width, height, elapsed } = game;
+  const highPressure = currentLevelId === "02";
   const gradient = context.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, "#111b20");
-  gradient.addColorStop(0.52, "#152126");
-  gradient.addColorStop(1, "#080d11");
+  gradient.addColorStop(0, highPressure ? "#171421" : "#111b20");
+  gradient.addColorStop(0.52, highPressure ? "#171a2a" : "#152126");
+  gradient.addColorStop(1, highPressure ? "#090d15" : "#080d11");
   context.fillStyle = gradient;
   context.fillRect(0, 0, width, height);
 
@@ -180,35 +311,37 @@ function drawBackground() {
 }
 
 function drawAmbientGlow(width, height) {
+  const highPressure = currentLevelId === "02";
   const glow = context.createRadialGradient(
-    width * 0.62,
-    height * 0.49,
+    width * (highPressure ? 0.55 : 0.62),
+    height * (highPressure ? 0.42 : 0.49),
     0,
-    width * 0.62,
-    height * 0.49,
+    width * (highPressure ? 0.55 : 0.62),
+    height * (highPressure ? 0.42 : 0.49),
     Math.max(width, height) * 0.68,
   );
-  glow.addColorStop(0, "rgba(38, 101, 100, 0.22)");
-  glow.addColorStop(0.45, "rgba(13, 45, 50, 0.12)");
+  glow.addColorStop(0, highPressure ? "rgba(81, 52, 110, 0.28)" : "rgba(38, 101, 100, 0.22)");
+  glow.addColorStop(0.45, highPressure ? "rgba(24, 42, 69, 0.17)" : "rgba(13, 45, 50, 0.12)");
   glow.addColorStop(1, "rgba(3, 7, 10, 0.48)");
   context.fillStyle = glow;
   context.fillRect(0, 0, width, height);
 }
 
 function drawBackWall(width, height) {
-  const wallBottom = height * 0.79;
+  const highPressure = currentLevelId === "02";
+  const wallBottom = height * getLevelConfig().floorY;
   const wallTop = height * 0.08;
   const wallGradient = context.createLinearGradient(0, wallTop, 0, wallBottom);
-  wallGradient.addColorStop(0, "#202e33");
-  wallGradient.addColorStop(0.58, "#18262b");
-  wallGradient.addColorStop(1, "#101a1e");
+  wallGradient.addColorStop(0, highPressure ? "#252638" : "#202e33");
+  wallGradient.addColorStop(0.58, highPressure ? "#1b202e" : "#18262b");
+  wallGradient.addColorStop(1, highPressure ? "#101720" : "#101a1e");
   context.fillStyle = wallGradient;
   context.fillRect(0, wallTop, width, wallBottom - wallTop);
 
   context.save();
   context.strokeStyle = "rgba(137, 172, 164, 0.12)";
   context.lineWidth = 1;
-  const columnGap = Math.max(100, width * 0.13);
+  const columnGap = Math.max(100, width * (highPressure ? 0.095 : 0.13));
   const offset = (width % columnGap) / 2;
   for (let x = offset; x < width; x += columnGap) {
     context.fillStyle = "rgba(2, 8, 11, 0.16)";
@@ -229,6 +362,7 @@ function drawBackWall(width, height) {
   }
 
   drawWallEquipment(width, height, wallTop, wallBottom);
+  if (highPressure) drawHighPressureWallDetails(width, height, wallTop, wallBottom);
   context.restore();
 
   context.fillStyle = "#34464a";
@@ -238,11 +372,20 @@ function drawBackWall(width, height) {
 }
 
 function drawWallEquipment(width, height, wallTop, wallBottom) {
-  const equipment = [
-    { x: 0.69, y: 0.27, w: 0.095, h: 0.3 },
-    { x: 0.82, y: 0.18, w: 0.08, h: 0.39 },
-    { x: 0.92, y: 0.33, w: 0.06, h: 0.23 },
-  ];
+  const equipment = currentLevelId === "02"
+    ? [
+        { x: 0.05, y: 0.23, w: 0.08, h: 0.34 },
+        { x: 0.2, y: 0.17, w: 0.09, h: 0.4 },
+        { x: 0.4, y: 0.29, w: 0.07, h: 0.28 },
+        { x: 0.59, y: 0.16, w: 0.1, h: 0.41 },
+        { x: 0.78, y: 0.25, w: 0.09, h: 0.32 },
+        { x: 0.9, y: 0.19, w: 0.06, h: 0.38 },
+      ]
+    : [
+        { x: 0.69, y: 0.27, w: 0.095, h: 0.3 },
+        { x: 0.82, y: 0.18, w: 0.08, h: 0.39 },
+        { x: 0.92, y: 0.33, w: 0.06, h: 0.23 },
+      ];
 
   equipment.forEach((unit, index) => {
     const x = width * unit.x;
@@ -276,8 +419,32 @@ function drawWallEquipment(width, height, wallTop, wallBottom) {
   context.fillRect(width * 0.25, wallTop + 12, width * 0.19, 2);
 }
 
+function drawHighPressureWallDetails(width, height, wallTop, wallBottom) {
+  context.save();
+  context.strokeStyle = "rgba(182, 152, 207, 0.24)";
+  context.lineWidth = 2;
+  for (let x = width * 0.08; x < width; x += width * 0.24) {
+    context.beginPath();
+    context.moveTo(x, wallTop + height * 0.04);
+    context.lineTo(x + width * 0.12, wallBottom - height * 0.04);
+    context.moveTo(x + width * 0.12, wallTop + height * 0.04);
+    context.lineTo(x, wallBottom - height * 0.04);
+    context.stroke();
+  }
+  context.fillStyle = "rgba(241, 161, 87, 0.62)";
+  for (let x = width * 0.04; x < width * 0.96; x += width * 0.28) {
+    context.fillRect(x, wallTop + 8, width * 0.08, 3);
+  }
+  context.restore();
+}
+
 function drawConduits(width, height, elapsed) {
-  const paths = [
+  const paths = currentLevelId === "02" ? [
+    [[0, 0.2], [0.18, 0.2], [0.18, 0.31], [0.45, 0.31], [0.45, 0.15], [0.74, 0.15], [0.74, 0.23], [1, 0.23]],
+    [[0, 0.47], [0.22, 0.47], [0.22, 0.42], [0.5, 0.42], [0.5, 0.52], [0.8, 0.52], [0.8, 0.44], [1, 0.44]],
+    [[0, 0.72], [0.28, 0.72], [0.28, 0.64], [0.58, 0.64], [0.58, 0.72], [0.9, 0.72], [0.9, 0.63], [1, 0.63]],
+    [[0.35, 0.08], [0.35, 0.22], [0.64, 0.22], [0.64, 0.35], [0.92, 0.35]],
+  ] : [
     [
       [0, 0.16],
       [0.27, 0.16],
@@ -311,9 +478,12 @@ function drawConduits(width, height, elapsed) {
     context.strokeStyle = "#275d61";
     context.lineWidth = 9;
     context.stroke();
-    context.shadowColor = pathIndex === 0 ? "#52e3d3" : "#6cbbff";
+    const conduitColor = currentLevelId === "02"
+      ? ["#52e3d3", "#d66dff", "#6cbbff", "#f0a75c"][pathIndex]
+      : pathIndex === 0 ? "#52e3d3" : "#6cbbff";
+    context.shadowColor = conduitColor;
     context.shadowBlur = 18;
-    context.strokeStyle = pathIndex === 0 ? "rgba(92, 238, 216, 0.9)" : "rgba(101, 177, 255, 0.88)";
+    context.strokeStyle = conduitColor;
     context.lineWidth = 3;
     context.stroke();
     context.strokeStyle = "rgba(214, 255, 247, 0.74)";
@@ -345,7 +515,9 @@ function drawConduitPulse(points, progress, index) {
       const y = points[i][1] + (points[i + 1][1] - points[i][1]) * amount;
       context.beginPath();
       context.arc(x, y, 3.2, 0, Math.PI * 2);
-      context.fillStyle = index === 0 ? "#c4fff2" : "#c2e6ff";
+      context.fillStyle = currentLevelId === "02"
+        ? ["#c4fff2", "#f7baff", "#c2e6ff", "#ffe0a6"][index % 4]
+        : index === 0 ? "#c4fff2" : "#c2e6ff";
       context.shadowBlur = 14;
       context.fill();
       return;
@@ -487,11 +659,12 @@ function drawPinLocks() {
 }
 
 function getExitGeometry() {
+  const exit = getLevelConfig().exit;
   return {
-    x: game.width * 0.91,
-    y: game.height * 0.51,
-    width: game.width * 0.085,
-    height: game.height * 0.28,
+    x: game.width * exit.x,
+    y: game.height * exit.y,
+    width: game.width * exit.width,
+    height: game.height * (getLevelConfig().floorY - exit.y),
   };
 }
 
@@ -660,14 +833,14 @@ function drawPlatforms(width, height) {
   platforms.forEach((platform, index) => {
     const { x, y, width: w, depth } = platform;
     const plate = context.createLinearGradient(x, y, x, y + depth);
-    plate.addColorStop(0, "#627373");
-    plate.addColorStop(0.17, "#354649");
-    plate.addColorStop(1, "#172226");
+    plate.addColorStop(0, platform.moving ? "#78728a" : "#627373");
+    plate.addColorStop(0.17, currentLevelId === "02" ? "#3d3a50" : "#354649");
+    plate.addColorStop(1, currentLevelId === "02" ? "#1c202c" : "#172226");
 
     context.fillStyle = plate;
     context.fillRect(x, y, w, depth);
-    context.fillStyle = index === 1 ? "#83e6cf" : "#c6a363";
-    context.globalAlpha = index === 1 ? 0.8 : 0.55;
+    context.fillStyle = platform.moving ? "#d28cff" : index === 1 ? "#83e6cf" : "#c6a363";
+    context.globalAlpha = platform.moving || index === 1 ? 0.8 : 0.55;
     context.fillRect(x, y, w, 2);
     context.globalAlpha = 1;
 
@@ -680,43 +853,54 @@ function drawPlatforms(width, height) {
       context.stroke();
     }
 
-    context.fillStyle = "#10181b";
+    context.fillStyle = currentLevelId === "02" ? "#151722" : "#10181b";
     context.fillRect(x + 6, y + depth, Math.max(2, w - 12), height * 0.07);
 
-    context.fillStyle = index === 1 ? "rgba(136, 240, 208, 0.7)" : "rgba(183, 199, 186, 0.48)";
+    if (platform.moving) {
+      context.fillStyle = "rgba(205, 132, 255, 0.28)";
+      context.fillRect(x + 3, y + depth + height * 0.07, Math.max(2, w - 6), 3);
+      context.fillStyle = "rgba(231, 206, 255, 0.66)";
+      context.fillRect(x + 6, y + depth * 0.33, Math.max(2, w - 12), 1);
+    }
+
+    context.fillStyle = platform.moving
+      ? "rgba(220, 163, 255, 0.82)"
+      : index === 1 ? "rgba(136, 240, 208, 0.7)" : "rgba(183, 199, 186, 0.48)";
     context.font = "8px 'IBM Plex Mono', monospace";
-    context.fillText(`STEP 0${index + 1}`, x + 3, y - 9);
+    context.fillText(`${platform.moving ? "LIFT" : "STEP"} ${String(index + 1).padStart(2, "0")}`, x + 3, y - 9);
   });
 }
 
 function getLedges() {
-  const height = game.height;
-  const definitions = [
-    { x: 0.23, y: 0.69, width: 0.16 },
-    { x: 0.44, y: 0.58, width: 0.17 },
-    { x: 0.68, y: 0.68, width: 0.14 },
-    { x: 0.84, y: 0.56, width: 0.12 },
-  ];
-
-  return definitions.map((ledge) => ({
-    x: game.width * ledge.x,
-    y: height * ledge.y,
-    width: game.width * ledge.width,
-    depth: Math.max(12, height * 0.025),
-  }));
+  const platforms = getLevelConfig().platforms;
+  return platforms.map((platform, index) => {
+    const moving = movingPlatforms.find((item) => item.ledge === index);
+    return {
+      id: `ledge-${index}`,
+      x: moving ? moving.x : game.width * platform.x,
+      y: moving ? moving.y : game.height * platform.y,
+      width: game.width * platform.width,
+      depth: Math.max(12, game.height * 0.025),
+      moving: Boolean(moving),
+    };
+  });
 }
 
 function drawTutorialMarkers(width, height) {
-  const floorY = height * 0.79;
+  const floorY = height * getLevelConfig().floorY;
   const safeStartX = width * 0.035;
-  const safeStartWidth = width * 0.15;
+  const safeStartWidth = width * (currentLevelId === "02" ? 0.1 : 0.15);
 
   context.save();
-  context.fillStyle = "rgba(118, 230, 190, 0.8)";
+  context.fillStyle = currentLevelId === "02" ? "rgba(190, 137, 255, 0.8)" : "rgba(118, 230, 190, 0.8)";
   context.fillRect(safeStartX, floorY + 5, safeStartWidth, 2);
-  context.fillStyle = "rgba(133, 240, 204, 0.82)";
+  context.fillStyle = currentLevelId === "02" ? "rgba(217, 180, 255, 0.82)" : "rgba(133, 240, 204, 0.82)";
   context.font = "8px 'IBM Plex Mono', monospace";
-  context.fillText("SAFE ENTRY  /  START", safeStartX, floorY - 11);
+  context.fillText(
+    currentLevelId === "02" ? "PRESSURE BAY  /  START" : "SAFE ENTRY  /  START",
+    safeStartX,
+    floorY - 11,
+  );
 
   context.strokeStyle = "rgba(239, 177, 91, 0.65)";
   context.lineWidth = 1;
@@ -729,16 +913,16 @@ function drawTutorialMarkers(width, height) {
 
   const wallInset = Math.max(9, width * 0.018);
   context.fillStyle = "#253438";
-  context.fillRect(0, height * 0.1, wallInset, height * 0.69);
-  context.fillRect(width - wallInset, height * 0.1, wallInset, height * 0.69);
+  context.fillRect(0, height * 0.1, wallInset, floorY - height * 0.1);
+  context.fillRect(width - wallInset, height * 0.1, wallInset, floorY - height * 0.1);
   context.fillStyle = "rgba(159, 186, 174, 0.42)";
-  context.fillRect(wallInset, height * 0.1, 2, height * 0.69);
-  context.fillRect(width - wallInset - 2, height * 0.1, 2, height * 0.69);
+  context.fillRect(wallInset, height * 0.1, 2, floorY - height * 0.1);
+  context.fillRect(width - wallInset - 2, height * 0.1, 2, floorY - height * 0.1);
   context.restore();
 }
 
 function drawFloor(width, height) {
-  const floorY = height * 0.79;
+  const floorY = height * getLevelConfig().floorY;
   const floor = context.createLinearGradient(0, floorY, 0, height);
   floor.addColorStop(0, "#374448");
   floor.addColorStop(0.08, "#202d31");
@@ -781,11 +965,15 @@ function drawForeground(width, height) {
   context.fillStyle = "rgba(136, 240, 208, 0.6)";
   context.fillRect(width * 0.04, beamY + 3, width * 0.09, 1);
 
-  const lampX = [0.12, 0.49, 0.89];
+  const lampX = currentLevelId === "02"
+    ? [0.08, 0.27, 0.46, 0.65, 0.84, 0.95]
+    : [0.12, 0.49, 0.89];
   lampX.forEach((position, index) => {
     const x = width * position;
-    const pulse = (Math.sin(game.elapsed * 3 + index * 2) + 1) / 2;
-    const color = index === 1 ? "255, 169, 79" : "111, 240, 202";
+    const pulse = (Math.sin(game.elapsed * (currentLevelId === "02" ? 5 : 3) + index * 2) + 1) / 2;
+    const color = currentLevelId === "02" && index % 2 === 1
+      ? "216, 113, 255"
+      : index === 1 ? "255, 169, 79" : "111, 240, 202";
     context.fillStyle = `rgba(${color}, ${0.48 + pulse * 0.42})`;
     context.shadowColor = `rgb(${color})`;
     context.shadowBlur = 12 + pulse * 8;
@@ -798,6 +986,8 @@ function update(deltaTime) {
   game.elapsed += deltaTime;
   if (!game.playing) return;
 
+  updateMovingPlatforms(deltaTime);
+  carryPlayerOnMovingPlatform();
   game.screenFlash = Math.max(0, game.screenFlash - deltaTime);
   game.shakeTime = Math.max(0, game.shakeTime - deltaTime);
   updateRhythm(deltaTime);
@@ -910,16 +1100,18 @@ function drawParticles() {
 
 function getPlatforms() {
   const ledges = getLedges().map((ledge) => ({
+    id: ledge.id,
     x: ledge.x,
     y: ledge.y,
     width: ledge.width,
     height: ledge.depth + game.height * 0.07,
   }));
   ledges.push({
+    id: "floor",
     x: 0,
-    y: game.height * 0.79,
+    y: game.height * getLevelConfig().floorY,
     width: game.width,
-    height: game.height * 0.21,
+    height: game.height * (1 - getLevelConfig().floorY),
   });
   return ledges;
 }
@@ -976,6 +1168,7 @@ function resolveHorizontalCollision(previousX) {
 
 function resolveVerticalCollision(previousY, previousBottom) {
   const currentBottom = player.y + player.height;
+  player.groundedPlatformId = null;
   getPlatforms().forEach((platform) => {
     const overlapsHorizontally =
       player.x + player.width > platform.x && player.x < platform.x + platform.width;
@@ -989,6 +1182,7 @@ function resolveVerticalCollision(previousY, previousBottom) {
       player.y = platform.y - player.height;
       player.velocityY = 0;
       player.grounded = true;
+      player.groundedPlatformId = platform.id;
     } else if (
       player.velocityY < 0 &&
       previousY >= platform.y + platform.height &&
@@ -1017,10 +1211,19 @@ function updateRhythm(deltaTime) {
 
 function updateSequenceDisplay() {
   sequenceItems.forEach((item, index) => {
+    const sequenceId = activationSequence.order[index];
+    item.hidden = !sequenceId;
+    if (!sequenceId) return;
     const isComplete = index < activationSequence.index;
     const isCurrent = index === activationSequence.index && activationSequence.index < activationSequence.order.length;
+    item.dataset.sequenceId = sequenceId;
+    item.querySelector("i").textContent = String(index + 1).padStart(2, "0");
+    item.querySelector("b").textContent = sequenceId;
     item.classList.toggle("is-complete", isComplete);
     item.classList.toggle("is-current", isCurrent);
+  });
+  sequenceSeparators.forEach((separator, index) => {
+    separator.hidden = index >= activationSequence.order.length - 1;
   });
   comboCount.textContent = `COMBO ×${activationSequence.combo}`;
   comboCount.classList.toggle("is-combo", activationSequence.combo > 1);
@@ -1067,6 +1270,8 @@ function completeLevel() {
 
   performanceScore.textContent = score.toLocaleString("en-US");
   performanceRank.textContent = `RANK ${score >= 3000 ? "S" : score >= 2400 ? "A" : score >= 1700 ? "B" : "C"}`;
+  completionKicker.textContent = `G1343 // FIELD REPORT // SECTOR ${game.completedLevel}`;
+  continueLevelLabel.textContent = game.completedLevel === "01" ? "CONTINUE TO LEVEL 2" : "REPLAY LEVEL 2";
   completionMessage.textContent =
     game.completedLevel === "01"
       ? "All pin-locks released. The substation is back online."
@@ -1092,7 +1297,7 @@ function setSequenceFeedback(message, result) {
 
 function isOnBeat() {
   const progress = activationSequence.elapsed / activationSequence.period;
-  return progress >= 0.41 && progress <= 0.59;
+  return progress >= activationSequence.timingWindow[0] && progress <= activationSequence.timingWindow[1];
 }
 
 function updateSolenoids(deltaTime) {
@@ -1326,6 +1531,7 @@ function drawEngineer() {
 }
 
 function startGame() {
+  loadLevel(levelSelect.value);
   game.playing = true;
   game.completed = false;
   game.startedAt = performance.now();
@@ -1356,14 +1562,15 @@ function startGame() {
   sequenceFeedback.classList.remove("is-error");
   timingMeter.classList.remove("is-hit", "is-miss");
   sequencePanel.hidden = false;
-  tutorialGuide.hidden = levelSelect.value !== "01";
+  tutorialGuide.hidden = currentLevelId !== "01";
   setTutorialStep(levelSelect.value === "01" ? 0 : tutorialSteps.length);
   updateSequenceDisplay();
   player.x = game.width * 0.075;
-  player.y = game.height * 0.79 - player.height;
+  player.y = game.height * getLevelConfig().floorY - player.height;
   player.velocityX = 0;
   player.velocityY = 0;
   player.grounded = true;
+  player.groundedPlatformId = "floor";
   activeSector.textContent = `SECTOR ${levelSelect.value} / ${levelSelect.options[levelSelect.selectedIndex].text.split("/").pop().trim()}`;
   missionObjective.textContent = `PIN-LOCKS  0/${pinLocks.length} RELEASED`;
   launchMessage.textContent = "";
@@ -1388,6 +1595,10 @@ function exitGame() {
 }
 
 function continueToLevelTwo() {
+  if (game.completedLevel === "02") {
+    restartLevel();
+    return;
+  }
   levelSelect.value = "02";
   startGame();
 }
@@ -1464,5 +1675,6 @@ exitGameButton.addEventListener("click", exitGame);
 continueLevelButton.addEventListener("click", continueToLevelTwo);
 restartButton.addEventListener("click", restartLevel);
 window.addEventListener("resize", resizeCanvas);
+loadLevel("01");
 resizeCanvas();
 window.requestAnimationFrame(frame);

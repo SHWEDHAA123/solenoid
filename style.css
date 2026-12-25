@@ -471,7 +471,7 @@ a:focus-visible {
   z-index: 3;
   top: clamp(148px, 22vh, 204px);
   left: 50%;
-  width: min(390px, calc(100vw - 40px));
+  width: min(480px, calc(100vw - 40px));
   padding: 12px 15px 9px;
   border: 1px solid rgba(148, 193, 179, 0.26);
   background: rgba(7, 15, 18, 0.82);
@@ -524,6 +524,17 @@ a:focus-visible {
   font-style: normal;
 }
 
+.sequence-order span b {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.sequence-order span.is-current b,
+.sequence-order span.is-complete b {
+  color: inherit;
+}
+
 .sequence-order span.is-current {
   color: #e7f8ed;
   text-shadow: 0 0 10px rgba(136, 240, 208, 0.56);
@@ -565,6 +576,14 @@ a:focus-visible {
   border-left: 1px solid rgba(167, 255, 215, 0.84);
   background: rgba(103, 226, 177, 0.3);
   box-shadow: 0 0 13px rgba(103, 226, 177, 0.2);
+}
+
+.timing-meter.is-high-pressure .timing-meter__window {
+  left: 43%;
+  width: 14%;
+  background: rgba(226, 120, 255, 0.34);
+  border-color: rgba(244, 191, 255, 0.9);
+  box-shadow: 0 0 13px rgba(214, 113, 255, 0.3);
 }
 
 .timing-meter__marker {
@@ -1230,6 +1249,10 @@ a:focus-visible {
 
   .sequence-order span {
     font-size: 7px;
+  }
+
+  .sequence-order span i {
+    display: none;
   }
 
   .tutorial-guide {
