@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="G1343: Conduit Solenoid — a 2D platformer in a futuristic electrical substation."
+    />
+    <title>G1343: Conduit Solenoid</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell" aria-label="G1343: Conduit Solenoid game">
+      <canvas id="game-canvas" aria-label="Game scene">
+        Your browser does not support HTML5 Canvas.
+      </canvas>
+
+      <header class="hud">
+        <div class="game-title">
+          <span class="game-title__eyebrow">SUBSTATION // SECTOR 07</span>
+          <h1>G1343 <span>Conduit Solenoid</span></h1>
+        </div>
+        <div class="system-status" aria-label="System status: online">
+          <span class="system-status__light"></span>
+          <span>SYSTEM ONLINE</span>
+        </div>
+      </header>
+
+      <footer class="controls-hint">
+        <span><kbd>←</kbd><kbd>→</kbd> MOVE</span>
+        <span><kbd>SPACE</kbd> JUMP</span>
+        <span class="controls-hint__build">INITIALIZING ENVIRONMENT</span>
+      </footer>
+    </main>
+  </body>
+</html>
