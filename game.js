@@ -27,6 +27,19 @@ const tutorialProgress = document.querySelector("#tutorial-progress");
 const tutorialCount = document.querySelector("#tutorial-count");
 const tutorialTitle = document.querySelector("#tutorial-title");
 const tutorialCopy = document.querySelector("#tutorial-copy");
+const completionScreen = document.querySelector("#completion-screen");
+const completionTitle = document.querySelector("#completion-title");
+const completionMessage = document.querySelector(".completion-panel__message");
+const completionSaved = document.querySelector("#completion-saved");
+const performanceScore = document.querySelector("#performance-score");
+const performanceRank = document.querySelector("#performance-rank");
+const continueLevelButton = document.querySelector("#continue-level-button");
+const restartButton = document.querySelector("#restart-button");
+const levelOneStorageKey = "g1343.conduit-solenoid.level01-complete";
+let levelOneComplete = sessionStorage.getItem(levelOneStorageKey) === "true";
+if (levelOneComplete) {
+  launchMessage.textContent = "LEVEL 01 COMPLETE // SESSION PROGRESS RETAINED";
+}
 
 const pressedKeys = new Set();
 const player = {
@@ -114,6 +127,11 @@ const game = {
   elapsed: 0,
   lastFrame: 0,
   playing: false,
+  completed: false,
+  startedAt: 0,
+  mistakes: 0,
+  bestCombo: 0,
+  completedLevel: "01",
   screenFlash: 0,
   shakeTime: 0,
 };
@@ -806,6 +824,13 @@ function update(deltaTime) {
   updateNearbySolenoid();
   updateTutorial();
   updateParticles(deltaTime);
+  const door = getExitGeometry();
+  if (
+    exitDoor.openProgress >= 0.98 &&
+    player.x + player.width / 2 >= door.x + door.width * 0.55
+  ) {
+    completeLevel();
+  }
 }
 
 function render() {
@@ -1019,9 +1044,41 @@ function updateTutorial() {
     setTutorialStep(5);
   } else if (tutorialStep === 5 && activationSequence.index === activationSequence.order.length) {
     setTutorialStep(6);
-  } else if (tutorialStep === 6 && exitDoor.openProgress >= 1) {
-    setTutorialStep(7);
   }
+}
+
+function completeLevel() {
+  if (game.completed) return;
+
+  const elapsedSeconds = Math.floor((performance.now() - game.startedAt) / 1000);
+  const score = Math.max(
+    0,
+    2500 + game.bestCombo * 250 - game.mistakes * 150 - elapsedSeconds * 8,
+  );
+  game.completed = true;
+  game.playing = false;
+  game.completedLevel = levelSelect.value;
+  game.score = score;
+
+  if (game.completedLevel === "01") {
+    levelOneComplete = true;
+    sessionStorage.setItem(levelOneStorageKey, "true");
+  }
+
+  performanceScore.textContent = score.toLocaleString("en-US");
+  performanceRank.textContent = `RANK ${score >= 3000 ? "S" : score >= 2400 ? "A" : score >= 1700 ? "B" : "C"}`;
+  completionMessage.textContent =
+    game.completedLevel === "01"
+      ? "All pin-locks released. The substation is back online."
+      : "Sector secured. Your next operation is ready.";
+  completionSaved.hidden = !levelOneComplete;
+  completionScreen.hidden = false;
+  gameHud.hidden = true;
+  sequencePanel.hidden = true;
+  tutorialGuide.hidden = true;
+  interactionPrompt.hidden = true;
+  setTutorialStep(7);
+  continueLevelButton.focus();
 }
 
 function setSequenceFeedback(message, result) {
@@ -1166,6 +1223,7 @@ function interactWithSolenoid() {
   const expectedSolenoid = activationSequence.order[activationSequence.index];
   if (nearbySolenoid.id !== expectedSolenoid) {
     activationSequence.combo = 0;
+    game.mistakes += 1;
     setSequenceFeedback(`OUT OF ORDER // ACTIVATE ${expectedSolenoid} NEXT`, "miss");
     updateSequenceDisplay();
     return;
@@ -1173,6 +1231,7 @@ function interactWithSolenoid() {
 
   if (!isOnBeat()) {
     activationSequence.combo = 0;
+    game.mistakes += 1;
     setSequenceFeedback("MISSED THE BEAT // WAIT FOR THE GREEN WINDOW", "miss");
     updateSequenceDisplay();
     return;
@@ -1180,6 +1239,7 @@ function interactWithSolenoid() {
     nearbySolenoid.active = true;
     activationSequence.index += 1;
     activationSequence.combo += 1;
+    game.bestCombo = Math.max(game.bestCombo, activationSequence.combo);
     spawnSolenoidSparks(nearbySolenoid);
     if (nearbySolenoid.id === "MAG-01" && tutorialStep === 3) setTutorialStep(4);
     setSequenceFeedback(
@@ -1267,6 +1327,12 @@ function drawEngineer() {
 
 function startGame() {
   game.playing = true;
+  game.completed = false;
+  game.startedAt = performance.now();
+  game.mistakes = 0;
+  game.bestCombo = 0;
+  game.completedLevel = levelSelect.value;
+  completionScreen.hidden = true;
   pressedKeys.clear();
   solenoids.forEach((solenoid) => {
     solenoid.alignment = 0;
@@ -1290,8 +1356,8 @@ function startGame() {
   sequenceFeedback.classList.remove("is-error");
   timingMeter.classList.remove("is-hit", "is-miss");
   sequencePanel.hidden = false;
-  tutorialGuide.hidden = false;
-  setTutorialStep(0);
+  tutorialGuide.hidden = levelSelect.value !== "01";
+  setTutorialStep(levelSelect.value === "01" ? 0 : tutorialSteps.length);
   updateSequenceDisplay();
   player.x = game.width * 0.075;
   player.y = game.height * 0.79 - player.height;
@@ -1299,6 +1365,7 @@ function startGame() {
   player.velocityY = 0;
   player.grounded = true;
   activeSector.textContent = `SECTOR ${levelSelect.value} / ${levelSelect.options[levelSelect.selectedIndex].text.split("/").pop().trim()}`;
+  missionObjective.textContent = `PIN-LOCKS  0/${pinLocks.length} RELEASED`;
   launchMessage.textContent = "";
   titleScreen.classList.add("is-playing");
   gameHud.hidden = false;
@@ -1307,6 +1374,7 @@ function startGame() {
 
 function exitGame() {
   game.playing = false;
+  game.completed = false;
   pressedKeys.clear();
   interactionPrompt.hidden = true;
   sequencePanel.hidden = true;
@@ -1314,8 +1382,19 @@ function exitGame() {
   nearbyExit = false;
   gameHud.hidden = true;
   tutorialGuide.hidden = true;
+  completionScreen.hidden = true;
   titleScreen.classList.remove("is-playing");
   playButton.focus();
+}
+
+function continueToLevelTwo() {
+  levelSelect.value = "02";
+  startGame();
+}
+
+function restartLevel() {
+  levelSelect.value = game.completedLevel;
+  startGame();
 }
 
 function handleKeyDown(event) {
@@ -1382,6 +1461,8 @@ document.addEventListener("keyup", handleKeyUp);
 window.addEventListener("blur", () => pressedKeys.clear());
 playButton.addEventListener("click", startGame);
 exitGameButton.addEventListener("click", exitGame);
+continueLevelButton.addEventListener("click", continueToLevelTwo);
+restartButton.addEventListener("click", restartLevel);
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 window.requestAnimationFrame(frame);
